@@ -24,7 +24,7 @@ export function kagitBaslat({ sakin = false } = {}) {
       var n = 0; izler.forEach(function (z) { if (z.sec === e.target && z.dogum < 0) { z.dogum = sakin ? -30 : simdi() + .35 + n * .22; n++; } });
       canli = simdi() + 5; kirli = true;
     });
-  }, { threshold: 0.3 });
+  }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
   bolumler.forEach(function (s) { io.observe(s); });
   // ---------- kâğıt (WebGL) ----------
   var NL = 16;

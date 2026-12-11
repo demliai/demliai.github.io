@@ -190,25 +190,22 @@ class GeceCayOcagi {
 }
 
 // ---- Düğme
-const SIMGE_ACIK = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="16" r="2.5" fill="#DC6C21" stroke="currentColor" stroke-width="2"/></svg>';
-const SIMGE_KAPALI = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/><circle cx="16.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 const stil = document.createElement('style');
-stil.textContent = `.muzik-dugme{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:8px;
-height:42px;padding:0 16px 0 12px;border-radius:6px 14px 8px 12px;border:0;background:#6a2c10;color:#efe5d0;
-font:700 15px "Bric",system-ui,sans-serif;font-stretch:80%;cursor:pointer}
-.muzik-dugme:hover{background:#b0340b}
-.muzik-dugme:focus-visible{outline:3px solid #b0340b;outline-offset:3px}
+stil.textContent = `.muzik-dugme{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:inline-block;
+padding:6px 4px;border:0;border-bottom:3px solid #6a2c10;border-radius:0;background:transparent;color:#6a2c10;
+font:700 clamp(22px,2.2vw,28px)/1 "El",cursive;cursor:pointer}
 .ust .muzik-dugme{position:static}
-.muzik-dugme .muzik-yazi{white-space:nowrap}
-@media (max-width:420px){.muzik-dugme .muzik-yazi{display:none}.muzik-dugme{padding:0 11px}}`;
+.muzik-dugme:hover{color:#b0340b;border-color:#b0340b}
+.muzik-dugme:focus-visible{outline:3px solid #b0340b;outline-offset:4px}
+.muzik-dugme .muzik-yazi{white-space:nowrap}`;
 document.head.appendChild(stil);
 
 const muzik = new GeceCayOcagi();
 const dugme = document.createElement('button');
 dugme.className = 'muzik-dugme'; dugme.type = 'button';
 function ciz(acik) {
-  dugme.innerHTML = (acik ? SIMGE_ACIK : SIMGE_KAPALI) + `<span class="muzik-yazi">${acik ? 'Müzik açık' : 'Müzik'}</span>`;
+  dugme.innerHTML = `<span class="muzik-yazi">${acik ? 'müzik: açık' : 'müzik: kapalı'}</span>`;
   dugme.setAttribute('aria-pressed', acik ? 'true' : 'false');
   dugme.setAttribute('aria-label', acik ? 'Müziği kapat' : 'Müziği aç: gece çay ocağı');
   dugme.title = acik ? 'Müziği kapat' : 'Müziği aç';
@@ -221,7 +218,8 @@ dugme.addEventListener('click', async () => {
   ciz(ac); try { localStorage.setItem(LS, ac ? '1' : '0'); } catch (e) {}
 });
 const ust = document.querySelector('.ust');
-if (ust) ust.insertBefore(dugme, ust.lastElementChild); else document.body.appendChild(dugme);
+const imza = ust && ust.querySelector('.imza');
+if (imza) imza.after(dugme); else document.body.appendChild(dugme);
 // Önceki ziyarette açık bırakıldıysa: ilk dokunuşta kendiliğinden devam (tarayıcılar sesi ancak dokunuştan sonra açar)
 if (tercih) {
   const ilk = async e => { if (e.target.closest && e.target.closest('.muzik-dugme')) return; await muzik.baslat(); ciz(true); };

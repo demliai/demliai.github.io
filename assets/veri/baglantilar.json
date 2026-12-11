@@ -1,5 +1,5 @@
 {
-  "_not": "Bütün adresler burada. Ana sayfadaki bağlantı satırları 'merkez' listesinden, topluluk köşesindeki sosyal bağlantılar 'sosyal' listesinden, sırasıyla. 'forum' null iken sitede 'yakında' yazar; adres verilince bağlantıya döner. Yalnız gerçekten var olan hedefler. index.html'deki <noscript> yedeği elle güncellenir.",
+  "_not": "Bütün adresler burada. Ana sayfadaki bağlantı satırları 'merkez' listesinden, topluluk köşesindeki sosyal bağlantılar 'sosyal' listesinden, sırasıyla. 'forum' null iken sitede 'yakında' yazar; adres verilince bağlantıya döner. Yalnız gerçekten var olan hedefler. Statik yedek bölgelerini güncellemek için site-araclar/bas.mjs çalıştır.",
   "youtube": {
     "ad": "YouTube",
     "adres": "https://www.youtube.com/@demliai",

@@ -69,7 +69,8 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border-radius:6px;backgr
 </style>
 <style>
 .demli-geri{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:200;padding:7px 14px 8px;border-radius:6px 14px 8px 12px;background:#efe5d0;color:#6a2c10;font:700 15px/1 "Segoe UI",system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.35);-webkit-user-select:none;user-select:none}
-.demli-geri:hover,.demli-geri:focus-visible{background:#b0340b;color:#efe5d0;outline:none}
+.demli-geri:hover,.demli-geri:focus-visible{background:#b0340b;color:#efe5d0}
+body:has(#menu.hide):has(#over.hide) .demli-geri{display:none}
 </style>
 </head>
 <body>

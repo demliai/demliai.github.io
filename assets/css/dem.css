@@ -8,7 +8,7 @@
   --kuru: #6a2c10;      /* kurumuş çay */
   --islak: #b0340b;     /* yeni sürülmüş çay */
   --koyu: #3a1c0d;      /* gövde yazısı: en koyu dem */
-  --soluk: rgba(106, 44, 16, .6);
+  --soluk: rgba(106, 44, 16, .78);
   --govde: clamp(18px, 1.1vw + 11px, 24px);
   --kolon: 70rem;
 }
@@ -82,23 +82,18 @@ a.forum .ad { text-decoration: underline; text-decoration-thickness: 3px; text-u
 .sosyal a:hover { color: var(--islak); border-color: var(--islak); }
 .sosyal .etiket-kucuk { font-family: "El", cursive; font-weight: 700; color: var(--soluk); margin-left: 6px; font-size: 1.2em; }
 
-.kunye { text-align: center; padding: 40px 20px 60px; color: var(--soluk); font-size: .9em; }
+.kunye { text-align: center; padding: 40px 20px 60px; color: var(--kuru); font-size: .9em; }
 .kunye .el { font-size: 1.6em; display: block; margin-bottom: 4px; }
 
-button, .dugme { font: 800 22px/1 "Bric", sans-serif; font-stretch: 75%; color: var(--kagit); background: var(--kuru); border: 0; padding: 12px 20px; border-radius: 6px 14px 8px 12px; cursor: pointer; text-decoration: none; display: inline-block; transition: background .2s, transform .1s; }
-button:hover, .dugme:hover { background: var(--islak); }
-button:active, .dugme:active { transform: translateY(2px) scale(.98); }
+.dugme, button { font: 700 clamp(22px, 2.2vw, 28px)/1 "El", cursive; color: var(--kuru); background: transparent; border: 0; border-bottom: 3px solid var(--kuru); border-radius: 0; padding: 6px 4px; cursor: pointer; text-decoration: none; display: inline-block; filter: url(#boya); transition: color .2s, border-color .2s; }
+.dugme:hover, button:hover { color: var(--islak); border-color: var(--islak); }
 
 /* ---- Demli Testi ---- */
 .kural-liste, .gorev-liste { list-style: none; margin: 1.2em 0 0; padding: 0; display: grid; gap: 1.4em 4vw; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kural-liste b, .gorev-liste b { display: block; font-weight: 800; font-stretch: 75%; font-size: clamp(24px, 2.4vw, 34px); line-height: 1.1; color: var(--kuru); filter: url(#boya); margin-bottom: 4px; }
 .kural-liste p, .gorev-liste p { margin: 0; }
-.sayi { font-weight: 800; font-stretch: 75%; font-size: clamp(44px, 5vw, 80px); line-height: 1; color: var(--kuru); filter: url(#boya); }
 .durum { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-top: 1em; }
 .bos-not { font-family: "El", cursive; font-weight: 700; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.1; color: var(--kuru); transform: rotate(-1.5deg); transform-origin: left; max-width: 20em; }
-.adisyon { margin-top: 1.4em; max-width: 34em; }
-.adisyon li { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px dashed rgba(106, 44, 16, .35); padding: 8px 0; }
-.adisyon .puan { font-weight: 800; color: var(--kuru); }
 .cetvel { list-style: none; margin: .8em 0 0; padding: 0; display: grid; gap: 2px; font-size: .95em; }
 .cetvel li { display: flex; align-items: baseline; gap: 12px; }
 .cetvel .puan { font-weight: 800; font-size: 1.2em; min-width: 1.6em; text-align: right; color: var(--kuru); }
@@ -109,10 +104,6 @@ button:active, .dugme:active { transform: translateY(2px) scale(.98); }
 .sonuc-liste .sira { font-weight: 800; color: var(--soluk); }
 .sonuc-liste .ad { font-weight: 800; font-stretch: 75%; font-size: 1.3em; color: var(--kuru); }
 .sonuc-liste .puan { font-weight: 800; font-size: 1.6em; color: var(--kuru); }
-
-/* ---- Simit Seferi çerçevesi ---- */
-.oyun-ust { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
-.oyun-ust h1 { font-size: clamp(36px, 5vw, 64px); }
 
 /* ---- 404 ---- */
 .yok { display: flex; align-items: flex-end; gap: clamp(20px, 5vw, 70px); }
@@ -125,7 +116,8 @@ button:active, .dugme:active { transform: translateY(2px) scale(.98); }
   .satir { transition: none; }
 }
 @media (max-width: 900px) {
-  .hero, .yok { flex-direction: column; align-items: flex-start; }
+  .hero, .yok { flex-direction: column; align-items: flex-start; gap: 56px; }
   .demli-kutu { width: clamp(130px, 38vw, 220px); }
   .kural-liste, .gorev-liste { grid-template-columns: 1fr; }
 }
+@media (max-width: 900px) { #bas > .iz[data-tur="halka"] { top: auto !important; bottom: 2% !important; } }

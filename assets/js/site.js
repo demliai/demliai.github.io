@@ -4,6 +4,8 @@ import { kagitBaslat } from './kagit.js';
 import { baglantiSatirlari, toplulukKosesi, durumSatiri, kurallarListesi, gorevlerListesi, sonucSatirlari } from './veri.js';
 import { sayfadakiDemliler, azHareket } from './demli.js';
 
+window.__demli = 1; // modüller yüklendi: .js kapısı (içerik gizleme) kalır, yoksa 2,5 sn sonra kalkar
+
 const KOK = new URL('../veri/', import.meta.url);
 
 async function veriTazele() {
@@ -51,7 +53,10 @@ async function demliler() {
   }
 }
 
-kagitBaslat({ sakin: azHareket() });
+try { kagitBaslat({ sakin: azHareket() }); } catch (e) {
+  console.warn('Demli: kâğıt kurulamadı.', e.message);
+  document.documentElement.classList.add('kagitsiz'); document.querySelectorAll('main section').forEach(s => s.classList.add('in'));
+}
 veriTazele();
 testTazele();
 demliler();
