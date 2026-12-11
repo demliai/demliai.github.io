@@ -1,7 +1,7 @@
 // Demli · site davranışı. İçerik HTML'de hazır (statik yedek); bu dosya üstüne ekler:
 // veriyi taze okur, kâğıdı boyar, Demli'yi canlandırır, müziği ekler. Hata olursa sayfa olduğu gibi kalır.
 import { kagitBaslat } from './kagit.js';
-import { baglantiSatirlari, toplulukKosesi } from './veri.js';
+import { baglantiSatirlari, toplulukKosesi, durumSatiri, kurallarListesi, gorevlerListesi, sonucSatirlari } from './veri.js';
 import { sayfadakiDemliler, azHareket } from './demli.js';
 
 const KOK = new URL('../veri/', import.meta.url);
@@ -22,6 +22,20 @@ async function veriTazele() {
   }
 }
 
+async function testTazele() {
+  const yerler = [...document.querySelectorAll('[data-test]')];
+  if (!yerler.length) return;
+  try {
+    const r = await fetch(new URL('testler.json', KOK));
+    if (!r.ok) throw new Error('testler.json ' + r.status);
+    const t = await r.json();
+    const yaz = { durum: durumSatiri, kurallar: kurallarListesi, gorevler: gorevlerListesi, sonuclar: sonucSatirlari };
+    for (const el of yerler) if (yaz[el.dataset.test]) el.innerHTML = yaz[el.dataset.test](t);
+  } catch (e) {
+    console.warn('Demli: test verisi tazelenemedi, sayfadaki hâli gösteriliyor.', e.message);
+  }
+}
+
 async function demliler() {
   const hepsi = (await sayfadakiDemliler()).filter(Boolean);
   for (const d of hepsi) {
@@ -39,5 +53,6 @@ async function demliler() {
 
 kagitBaslat({ sakin: azHareket() });
 veriTazele();
+testTazele();
 demliler();
 import('./muzik.js').catch(e => console.warn('Demli: müzik yüklenemedi.', e.message));
