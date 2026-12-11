@@ -85,8 +85,6 @@ a.forum .ad { text-decoration: underline; text-decoration-thickness: 3px; text-u
 .kunye { text-align: center; padding: 40px 20px 60px; color: var(--soluk); font-size: .9em; }
 .kunye .el { font-size: 1.6em; display: block; margin-bottom: 4px; }
 
-/* ---- müzik düğmesi (muzik.js ekler) ---- */
-.muzik-dugme { position: fixed; right: 16px; bottom: 16px; z-index: 5; }
 button, .dugme { font: 800 22px/1 "Bric", sans-serif; font-stretch: 75%; color: var(--kagit); background: var(--kuru); border: 0; padding: 12px 20px; border-radius: 6px 14px 8px 12px; cursor: pointer; text-decoration: none; display: inline-block; transition: background .2s, transform .1s; }
 button:hover, .dugme:hover { background: var(--islak); }
 button:active, .dugme:active { transform: translateY(2px) scale(.98); }

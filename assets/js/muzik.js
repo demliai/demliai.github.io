@@ -195,10 +195,11 @@ const SIMGE_KAPALI = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidde
 
 const stil = document.createElement('style');
 stil.textContent = `.muzik-dugme{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:8px;
-height:42px;padding:0 14px 0 12px;border-radius:999px;border:1px solid rgba(247,238,228,.22);background:rgba(22,19,15,.72);color:#F7EEE4;
-font:500 13px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.muzik-dugme:hover{border-color:rgba(247,238,228,.45)}
-.muzik-dugme:focus-visible{outline:2px solid #DC6C21;outline-offset:3px}
+height:42px;padding:0 16px 0 12px;border-radius:6px 14px 8px 12px;border:0;background:#6a2c10;color:#efe5d0;
+font:700 15px "Bric",system-ui,sans-serif;font-stretch:80%;cursor:pointer}
+.muzik-dugme:hover{background:#b0340b}
+.muzik-dugme:focus-visible{outline:3px solid #b0340b;outline-offset:3px}
+.ust .muzik-dugme{position:static}
 .muzik-dugme .muzik-yazi{white-space:nowrap}
 @media (max-width:420px){.muzik-dugme .muzik-yazi{display:none}.muzik-dugme{padding:0 11px}}`;
 document.head.appendChild(stil);
@@ -219,17 +220,8 @@ dugme.addEventListener('click', async () => {
   ac ? await muzik.baslat() : muzik.durdur();
   ciz(ac); try { localStorage.setItem(LS, ac ? '1' : '0'); } catch (e) {}
 });
-document.body.appendChild(dugme);
-// Ana sayfa tek ekran: alt künye ve kartlar dar ekranda sol alt köşeyi doldurur; çakışırsa düğme boş olan sol üste geçer.
-function yerlestir() {
-  dugme.style.bottom = ''; dugme.style.top = '';
-  const engeller = [...document.querySelectorAll('.merkez-kunye, .kartlar li')];
-  if (!engeller.length) return;
-  const a = dugme.getBoundingClientRect();
-  const carpar = engeller.some(el => { const b = el.getBoundingClientRect(); return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom; });
-  if (carpar) { dugme.style.top = 'calc(14px + env(safe-area-inset-top))'; dugme.style.bottom = 'auto'; }
-}
-yerlestir(); addEventListener('resize', yerlestir); addEventListener('load', yerlestir);
+const ust = document.querySelector('.ust');
+if (ust) ust.insertBefore(dugme, ust.lastElementChild); else document.body.appendChild(dugme);
 // Önceki ziyarette açık bırakıldıysa: ilk dokunuşta kendiliğinden devam (tarayıcılar sesi ancak dokunuştan sonra açar)
 if (tercih) {
   const ilk = async e => { if (e.target.closest && e.target.closest('.muzik-dugme')) return; await muzik.baslat(); ciz(true); };
