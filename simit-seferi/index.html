@@ -67,8 +67,13 @@ kbd{display:inline-block;min-width:20px;padding:1px 6px;border-radius:6px;backgr
 .lb .bos{font-size:13px;color:#cdbfdc;padding:4px 2px}
 .lb .durum{font-size:11.5px;color:#cdbfdc;margin-top:6px}
 </style>
+<style>
+.demli-geri{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:200;padding:7px 14px 8px;border-radius:6px 14px 8px 12px;background:#efe5d0;color:#6a2c10;font:700 15px/1 "Segoe UI",system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.35);-webkit-user-select:none;user-select:none}
+.demli-geri:hover,.demli-geri:focus-visible{background:#b0340b;color:#efe5d0;outline:none}
+</style>
 </head>
 <body>
+<a class="demli-geri" href="../">← demli</a>
 <canvas id="c"></canvas>
 
 <button class="hbtn hide" id="bPause" aria-label="Mola"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
