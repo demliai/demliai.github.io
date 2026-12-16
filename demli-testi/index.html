@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demli Testi · aynı görev, tek atış</title>
 <meta name="description" content="Demli Testi: her modele aynı görev, aynı prompt, tek atış. Puanı önceden yazılmış cetvel verir.">
-<meta name="theme-color" content="#efe5d0">
+<meta name="theme-color" content="#EFEBE1">
 <link rel="canonical" href="https://demliai.github.io/demli-testi/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Demli">
@@ -20,69 +20,102 @@
 <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
 <link rel="manifest" href="../site.webmanifest">
 <link rel="preload" href="../assets/fontlar/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/dem.css">
-<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__demli)document.documentElement.classList.remove('js')},2500)</script>
-<script type="module" src="../assets/js/site.js"></script>
+<link rel="stylesheet" href="../assets/css/demli.css">
+<style>
+  :root{--en:960px}
+  main{max-width:var(--en);margin:0 auto;padding:30px 20px 44px}
+  p{line-height:1.55}
+  /* Baş */
+  .bas{text-align:center;max-width:620px;margin:0 auto 44px}
+  h1{font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1;margin:12px 0 14px;text-wrap:balance}
+  .ozet{color:#3a352e;margin:0 0 18px}
+  .durum{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  /* Görevler: adisyon fişleri */
+  .fisler{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+  .fis{position:relative;min-width:0;background:#FFFDF8;padding:22px 20px 26px;font:500 14px/1.6 Mono;border-radius:4px 4px 0 0;
+    box-shadow:0 18px 28px rgba(21,18,15,.1)}
+  .fis::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+    background:linear-gradient(-45deg,transparent 7px,#FFFDF8 0) 0 0/14px 10px,linear-gradient(45deg,transparent 7px,#FFFDF8 0) 0 0/14px 10px}
+  .fis:nth-child(3n+1){transform:rotate(-1.6deg)}.fis:nth-child(3n+3){transform:rotate(1.4deg)}.fis:nth-child(3n+2){margin-top:22px}
+  .fis-bas{text-align:center;border-bottom:1.5px dashed #CFC4B2;padding-bottom:10px;margin-bottom:10px}
+  .fis-bas small{font-size:13px;color:var(--gri)}.fis-bas b{display:block;font:800 22px/1.2 Bric;margin-top:2px}
+  .fis p{font:500 13.5px/1.5 Mono;color:#4a443c;margin:0 0 10px}
+  .kalem{display:flex;justify-content:space-between;gap:10px}
+  .kalem span:first-child{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+  .kalem span:first-child::after{content:" ........................................";color:#CFC4B2}
+  .toplam{border-top:1.5px dashed #CFC4B2;margin-top:10px;padding-top:8px;display:flex;justify-content:space-between;align-items:baseline}
+  .toplam b{font:800 20px Bric;color:var(--tugla)}
+  .fis-not{text-align:right;margin:22px 4px 48px;font-size:23px;transform:rotate(-2deg)}
+  /* Kurallar ve sonuçlar */
+  .alt-blok{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:start}
+  .kart{background:var(--kart);border-radius:22px;padding:22px;box-shadow:0 7px 0 var(--kum),0 18px 30px rgba(21,18,15,.08)}
+  .kart h2{font-size:26px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px}
+  .kart .el-not{margin:0 0 12px}
+  .kurallar{margin:0;padding:0;list-style:none;counter-reset:k}
+  .kurallar li{counter-increment:k;padding:9px 0;border-top:2px solid var(--zemin);font-size:15px;line-height:1.45;color:#4a443c}
+  .kurallar li::before{content:counter(k,decimal-leading-zero) "  ";font:500 12px Mono;color:var(--tugla)}
+  .kurallar b{color:var(--murekkep)}
+  .bos-not{font:500 15px/1.5 Bric;color:var(--murekkep);margin:0 0 10px}
+  .sonuc{list-style:none;margin:0;padding:0;font:500 14px Mono}
+  .sonuc li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:2px solid var(--zemin)}
+  .sonuc small{color:var(--gri);font-size:12.5px}.sonuc .sira{color:var(--gri)}
+  .sonuc .puan{font:800 20px Bric}.sonuc:not(.bekliyor) li:first-child .puan{color:var(--tugla)}
+  .sonuc.bekliyor .puan{color:#8A8378}
+  .adisyon-not{font:500 13px/1.5 Mono;color:#4a443c;margin:14px 0 0}
+  .dene{max-width:520px;margin:40px auto 0}
+  .kunye{text-align:center;margin:38px 0 0;font:700 24px El;color:var(--tugla)}
+  .kunye a{display:block;margin-top:4px;font:500 13px Mono;color:var(--gri)}
+  .kunye a:hover{color:var(--tugla)}
+  @media (max-width:780px){
+    h1{font-size:42px}
+    .fisler,.alt-blok{grid-template-columns:minmax(0,1fr)}
+    .fisler{gap:40px}.fis:nth-child(3n+2){margin-top:0}
+    .fis:nth-child(3n+1){transform:rotate(-1deg)}.fis:nth-child(3n+3){transform:rotate(.9deg)}
+    .kart{padding:20px 16px}
+  }
+  @media (max-width:380px){h1{font-size:36px}.metin b{font-size:17px}}
+</style>
+<script type="module" src="../assets/js/test.js"></script>
 </head>
 <body>
 <a class="atla" href="#icerik">İçeriğe geç</a>
-<svg class="boya-tanim" aria-hidden="true" focusable="false">
-  <filter id="boya" x="-5%" y="-10%" width="110%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="9" result="g"/>
-    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.45 1.16" result="ga"/>
-    <feComposite in="d" in2="ga" operator="in"/>
-  </filter>
-</svg>
-<canvas id="kagit" aria-hidden="true"></canvas>
-
 <header class="ust">
-  <a class="imza" href="../" aria-label="Demli, ana sayfa">demli</a>
+  <a class="geri" href="../" aria-label="Demli, ana sayfa"><span class="ok-sol" aria-hidden="true">←</span><span class="isaret">Demli<span class="n" aria-hidden="true"></span></span></a>
   <a class="ust-dugme" href="https://www.youtube.com/@demliai" rel="noopener" data-baglanti="youtube">YouTube’da izle</a>
 </header>
 
 <main id="icerik">
-  <section id="bas" aria-labelledby="h-test">
-    <i class="iz" data-tur="halka" data-r="88" style="right:8%;top:30%"></i>
-    <p class="giris rv">Demli Testi</p>
-    <h1 id="h-test" class="rv g1">Aynı görev, tek atış.</h1>
-    <p class="slogan rv g2">Demli Testi kanalın imza formatı. Her modele aynı görevleri, kelimesi kelimesine aynı promptla veriyorum. Puanı önceden yazılmış bir cetvel verir; benim keyfim değil.</p>
-    <div class="durum rv g3" id="durum" data-test="durum"><!--durum--><span class="el">Demli Testi 01</span><span class="etiket">5 model</span><span class="etiket">henüz demlenmedi</span><!--/durum--></div>
+  <section class="bas" aria-labelledby="h-test">
+    <p class="etk" data-test="ad"><!--ad-->Demli Testi 01<!--/ad--></p>
+    <h1 id="h-test">Aynı görev, tek atış.</h1>
+    <p class="ozet">Her modele aynı görevleri, kelimesi kelimesine aynı promptla veriyorum. Puanı önceden yazılmış bir cetvel verir; benim keyfim değil.</p>
+    <div class="durum" data-test="durum"><!--durum--><span class="cip"><span class="nokta"></span>henüz demlenmedi</span><span class="cip">5 model</span><span class="cip">3 görev · 100’er puan</span><!--/durum--></div>
   </section>
 
-  <section id="kurallar" aria-labelledby="h-kural">
-    <h2 id="h-kural" class="rv">Kurallar</h2>
-    <p class="giris rv g1">Pazarlık yok. Bir model kuralı esnetirse, puanı da esner.</p>
-    <div class="rv g2" id="kurallar-ic" data-test="kurallar"><!--kurallar--><ul class="kural-liste"><li><b>Aynı prompt</b><p>Her model aynı metni kelimesi kelimesine alır. Ek ipucu yok.</p></li><li><b>Tek atış</b><p>İlk teslim edilen dosya puanlanır. Düzeltme isteği yok.</p></li><li><b>Tek dosya</b><p>Çıktı tek bir index.html. Dış kütüphane ve görsel dosyası yok.</p></li><li><b>Aynı ortam</b><p>Aynı bilgisayar, aynı tarayıcı, aynı pencere boyutu.</p></li><li><b>Dürüst kayıt</b><p>Süre, deneme ve token adisyona yazılır. Farklı birimler yan yana kıyaslanmaz.</p></li><li><b>Açık arşiv</b><p>Prompt, ham çıktı, ekran kaydı ve puan herkese açık repoda durur.</p></li></ul><!--/kurallar--></div>
+  <section aria-label="Görevler ve puan cetveli">
+    <div class="fisler" data-test="gorevler"><!--gorevler--><article class="fis"><div class="fis-bas"><small>GÖREV 1 / 3</small><b>Tavla</b></div><p>Tek index.html, dış kütüphane yok: Türk kurallarıyla, bilgisayara karşı oynanan tam bir tavla. Kapı, kırma, bardan giriş, çift zar.</p><div class="kalem"><span>Açılıyor ve oynanıyor</span><span class="puan">20</span></div><div class="kalem"><span>Kural doğruluğu</span><span class="puan">35</span></div><div class="kalem"><span>Bilgisayarın oyunu</span><span class="puan">15</span></div><div class="kalem"><span>Görsel ve his</span><span class="puan">15</span></div><div class="kalem"><span>Hata ve donma yok</span><span class="puan">15</span></div><div class="toplam"><span>TOPLAM</span><b>100</b></div></article><article class="fis"><div class="fis-bas"><small>GÖREV 2 / 3</small><b>Vapur yanaştırma</b></div><p>Boğaz&#39;da vapuru iskeleye yanaştırma oyunu. Akıntı sürükler; gaz ve dümenle yumuşak yanaşan puan alır. En az üç iskele.</p><div class="kalem"><span>Açılıyor ve oynanıyor</span><span class="puan">20</span></div><div class="kalem"><span>Fizik</span><span class="puan">25</span></div><div class="kalem"><span>Oyun kuralları</span><span class="puan">20</span></div><div class="kalem"><span>Görsel ve atmosfer</span><span class="puan">20</span></div><div class="kalem"><span>Hata ve donma yok</span><span class="puan">15</span></div><div class="toplam"><span>TOPLAM</span><b>100</b></div></article><article class="fis"><div class="fis-bas"><small>GÖREV 3 / 3</small><b>İznik çini</b></div><p>Lale, karanfil, rumi ve hatayi motifleriyle simetrik İznik deseni üreten araç. Klasik palet, simetri seçimi, PNG indirme.</p><div class="kalem"><span>Açılıyor ve üretiyor</span><span class="puan">20</span></div><div class="kalem"><span>Motif doğruluğu</span><span class="puan">25</span></div><div class="kalem"><span>Simetri ve geometri</span><span class="puan">20</span></div><div class="kalem"><span>Estetik ve palet</span><span class="puan">20</span></div><div class="kalem"><span>Özellikler ve hata yok</span><span class="puan">15</span></div><div class="toplam"><span>TOPLAM</span><b>100</b></div></article><!--/gorevler--></div>
+    <p class="fis-not el-not">her görev yüz puan · kalın kalem, ağır kalem</p>
   </section>
 
-  <section id="gorevler" aria-labelledby="h-gorev">
-    <i class="iz" data-tur="halka" data-r="70" style="right:6%;top:8%"></i>
-    <h2 id="h-gorev" class="rv">Görevler ve puan cetveli</h2>
-    <p class="giris rv g1">Her görev yüz puan. Kalın kalem, ağır kalem.</p>
-    <div class="rv g2" id="gorevler-ic" data-test="gorevler"><!--gorevler--><ul class="gorev-liste"><li class="gorev"><b><span class="no">1</span>Tavla</b><p>Tek index.html, dış kütüphane yok: Türk kurallarıyla, bilgisayara karşı oynanan tam bir tavla. Kapı, kırma, bardan giriş, çift zar.</p><ul class="cetvel"><li><span class="puan">20</span> Açılıyor ve oynanıyor</li><li><span class="puan">35</span> Kural doğruluğu</li><li><span class="puan">15</span> Bilgisayarın oyunu</li><li><span class="puan">15</span> Görsel ve his</li><li><span class="puan">15</span> Hata ve donma yok</li></ul></li><li class="gorev"><b><span class="no">2</span>Vapur yanaştırma</b><p>Boğaz&#39;da vapuru iskeleye yanaştırma oyunu. Akıntı sürükler; gaz ve dümenle yumuşak yanaşan puan alır. En az üç iskele.</p><ul class="cetvel"><li><span class="puan">20</span> Açılıyor ve oynanıyor</li><li><span class="puan">25</span> Fizik</li><li><span class="puan">20</span> Oyun kuralları</li><li><span class="puan">20</span> Görsel ve atmosfer</li><li><span class="puan">15</span> Hata ve donma yok</li></ul></li><li class="gorev"><b><span class="no">3</span>İznik çini</b><p>Lale, karanfil, rumi ve hatayi motifleriyle simetrik İznik deseni üreten araç. Klasik palet, simetri seçimi, PNG indirme.</p><ul class="cetvel"><li><span class="puan">20</span> Açılıyor ve üretiyor</li><li><span class="puan">25</span> Motif doğruluğu</li><li><span class="puan">20</span> Simetri ve geometri</li><li><span class="puan">20</span> Estetik ve palet</li><li><span class="puan">15</span> Özellikler ve hata yok</li></ul></li></ul><!--/gorevler--></div>
-  </section>
+  <div class="alt-blok">
+    <section class="kart" aria-labelledby="h-kural">
+      <h2 id="h-kural">Kurallar</h2>
+      <p class="el-not">Pazarlık yok. Kural esnerse puan da esner.</p>
+      <div data-test="kurallar"><!--kurallar--><ol class="kurallar"><li><b>Aynı prompt</b> Her model aynı metni kelimesi kelimesine alır. Ek ipucu yok.</li><li><b>Tek atış</b> İlk teslim edilen dosya puanlanır. Düzeltme isteği yok.</li><li><b>Tek dosya</b> Çıktı tek bir index.html. Dış kütüphane ve görsel dosyası yok.</li><li><b>Aynı ortam</b> Aynı bilgisayar, aynı tarayıcı, aynı pencere boyutu.</li><li><b>Dürüst kayıt</b> Süre, deneme ve token adisyona yazılır. Farklı birimler yan yana kıyaslanmaz.</li><li><b>Açık arşiv</b> Prompt, ham çıktı, ekran kaydı ve puan herkese açık repoda durur.</li></ol><!--/kurallar--></div>
+    </section>
+    <section class="kart" aria-labelledby="h-sonuc">
+      <h2 id="h-sonuc">Sonuçlar</h2>
+      <p class="el-not">Puan, üç görevin ortalaması.</p>
+      <div data-test="sonuclar"><!--sonuclar--><p class="bos-not">İlk test henüz demlenmedi. Puanlar test koşulunca buraya yazılır.</p><ol class="sonuc bekliyor"><li><span class="ad">Claude Fable 5.2 <small>Claude Code</small></span><span class="puan">—</span></li><li><span class="ad">Claude Opus 5.5 <small>Claude Code</small></span><span class="puan">—</span></li><li><span class="ad">Claude Sonnet 5.5 <small>Claude Code</small></span><span class="puan">—</span></li><li><span class="ad">GPT 6.1 Sol <small>Codex CLI</small></span><span class="puan">—</span></li><li><span class="ad">GPT 6 Astra <small>Codex CLI</small></span><span class="puan">—</span></li></ol><!--/sonuclar--></div>
+      <p class="adisyon-not">Her model için adisyon tutulur: süre, deneme, harcama. Claude ve Codex tokenı farklı sayar; adisyonlar yan yana kıyaslanmaz.</p>
+    </section>
+  </div>
 
-  <section id="sonuclar" aria-labelledby="h-sonuc">
-    <h2 id="h-sonuc" class="rv">Sonuçlar</h2>
-    <p class="giris rv g1">Model puanı üç görevin ortalaması.</p>
-    <div class="rv g2" id="sonuclar-ic" data-test="sonuclar"><!--sonuclar--><p class="bos-not">İlk test henüz demlenmedi. Puanlar test koşulunca buraya yazılır.</p><!--/sonuclar--></div>
-    <p class="adisyon-not rv g3">Her model için bir adisyon tutulur: ne kadar sürdü, kaç deneme yaptı, ne kadar harcadı. Claude ve Codex tokenı farklı sayar; o yüzden adisyonlar yan yana kıyaslanmaz.</p>
-  </section>
+  <a class="satir vurgu dene" href="https://github.com/demliai/demli-arena" rel="noopener" data-baglanti="arena">
+    <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="metin"><b>Kendin dene</b><small>prompt, ham çıktı, kayıt ve puan GitHub’da</small></span><span class="ok" aria-hidden="true">→</span></a>
 
-  <section id="dene" aria-labelledby="h-dene">
-    <i class="iz" data-tur="halka" data-r="80" style="right:10%;bottom:10%"></i>
-    <h2 id="h-dene" class="rv">Kendin dene</h2>
-    <p class="giris rv g1">Aynı metni kendi modeline ver, sonucu kıyasla.</p>
-    <p class="rv g2">Prompt, ham çıktı, ekran kaydı ve puan herkese açık repoda durur.</p>
-    <p class="rv g3"><a class="dugme" href="https://github.com/demliai/demli-arena" rel="noopener" data-baglanti="arena">Test arşivini GitHub’da aç</a></p>
-  </section>
+  <p class="kunye">Demlenmek zaman alır. Bekleriz.<a href="../">demliai.github.io</a></p>
 </main>
-
-<footer class="kunye">
-  <span class="el">Demlenmek zaman alır. Bekleriz.</span>
-  <a href="../">demliai.github.io</a>
-</footer>
 </body>
 </html>

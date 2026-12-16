@@ -36,31 +36,40 @@ export function testDurumu(test, simdi = new Date()) {
   return { rozet, geriSayim: g ? `${g} gün ${s} saat kaldı` : s ? `${s} saat ${d} dakika kaldı` : `${d} dakika kaldı` };
 }
 
+export const testAdi = test => k(test.test);
+
 export function kurallarListesi(test) {
-  return `<ul class="kural-liste">${(test.kurallar || []).map(r => `<li><b>${k(r.ad)}</b><p>${k(r.metin)}</p></li>`).join('')}</ul>`;
+  return `<ol class="kurallar">${(test.kurallar || []).map(r => `<li><b>${k(r.ad)}</b> ${k(r.metin)}</li>`).join('')}</ol>`;
 }
 
+/** Her görev bir adisyon fişi: cetvel kalemleri ve cetvelden hesaplanan TOPLAM. */
 export function gorevlerListesi(test) {
-  const gorevler = (test.gorevler || []).map((g, i) =>
-    `<li class="gorev"><b><span class="no">${i + 1}</span>${k(g.ad)}</b><p>${k(g.ozet)}</p><ul class="cetvel">` +
-    g.cetvel.map(([ad, p]) => `<li><span class="puan">${k(p)}</span> ${k(ad)}</li>`).join('') + '</ul></li>');
-  return `<ul class="gorev-liste">${gorevler.join('')}</ul>`;
+  const n = (test.gorevler || []).length;
+  return (test.gorevler || []).map((g, i) => {
+    const toplam = g.cetvel.reduce((a, [, p]) => a + Number(p || 0), 0);
+    return `<article class="fis"><div class="fis-bas"><small>GÖREV ${i + 1} / ${n}</small><b>${k(g.ad)}</b></div><p>${k(g.ozet)}</p>` +
+      g.cetvel.map(([ad, p]) => `<div class="kalem"><span>${k(ad)}</span><span class="puan">${k(p)}</span></div>`).join('') +
+      `<div class="toplam"><span>TOPLAM</span><b>${toplam}</b></div></article>`;
+  }).join('');
 }
 
-/** Üç görevin de puanı olan modeller, ortalamaya göre azalan. Hiç puan yoksa dürüst boş not. */
+/** Üç görevin de puanı olan modeller, ortalamaya göre azalan. Hiç puan yoksa dürüst not + puansız yarışan listesi. */
 export function sonucSatirlari(test) {
   const ortalama = m => {
     const p = (test.gorevler || []).map(g => m.puan?.[g.id]);
     return p.length && p.every(x => typeof x === 'number') ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null;
   };
   const sirali = (test.modeller || []).map(m => ({ m, ort: ortalama(m) })).filter(x => x.ort !== null).sort((a, b) => b.ort - a.ort);
-  if (!sirali.length) return '<p class="bos-not">İlk test henüz demlenmedi. Puanlar test koşulunca buraya yazılır.</p>';
-  return `<ol class="sonuc-liste">${sirali.map((x, i) =>
-    `<li><span class="sira">${i + 1}</span><span class="ad">${k(x.m.aile)} ${k(x.m.ad)} <span class="soluk">${k(x.m.arac)}</span></span><span class="puan">${x.ort}</span></li>`).join('')}</ol>`;
+  const ad = m => `${k(m.aile)} ${k(m.ad)} <small>${k(m.arac)}</small>`;
+  if (!sirali.length) return '<p class="bos-not">İlk test henüz demlenmedi. Puanlar test koşulunca buraya yazılır.</p>' +
+    `<ol class="sonuc bekliyor">${(test.modeller || []).map(m => `<li><span class="ad">${ad(m)}</span><span class="puan">—</span></li>`).join('')}</ol>`;
+  return `<ol class="sonuc">${sirali.map((x, i) =>
+    `<li><span class="ad"><span class="sira">${i + 1}.</span> ${ad(x.m)}</span><span class="puan">${x.ort}</span></li>`).join('')}</ol>`;
 }
 
 export function durumSatiri(test, simdi = new Date()) {
   const d = testDurumu(test, simdi);
   const durum = d.geriSayim ? `${d.rozet} · ${d.geriSayim}` : d.rozet;
-  return `<span class="el">${k(test.test)}</span><span class="etiket">${(test.modeller || []).length} model</span><span class="etiket">${k(durum)}</span>`;
+  return `<span class="cip"><span class="nokta"></span>${k(durum)}</span><span class="cip">${(test.modeller || []).length} model</span>` +
+    `<span class="cip">${(test.gorevler || []).length} görev · 100’er puan</span>`;
 }

@@ -4,7 +4,7 @@
 
 > yapay zekâ, iyice demlenmiş
 
-Düz HTML, CSS ve ES modülleri. Framework ve derleme adımı yok; GitHub Pages dosyaları olduğu gibi yayınlar. Ana sayfa **Görsel Kimlik v2** (2026-12-16): avenox.io düzeninde tek sütun link sayfası, kırık beyaz zemin, tuğla kırmızısı vurgu, ortak stil `assets/css/demli.css`. `demli-testi/` ve `404.html` hâlâ eski Dem görünümünde (`dem.css`).
+Düz HTML, CSS ve ES modülleri. Framework ve derleme adımı yok; GitHub Pages dosyaları olduğu gibi yayınlar. Ana sayfa **Görsel Kimlik v2** (2026-12-16): avenox.io düzeninde tek sütun link sayfası, kırık beyaz zemin, tuğla kırmızısı vurgu, ortak stil `assets/css/demli.css`. Demli Testi (adisyon fişleri) ve 404 de aynı kimlikte; ikonlar Demli yüzü (`atolye/site-araclar/ikon.py`).
 
 | Sayfa | Dosya |
 |---|---|

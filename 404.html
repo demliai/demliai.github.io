@@ -5,57 +5,49 @@
 <base href="/">
 <script>if(location.protocol==='file:')document.querySelector('base').href='./'</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>404 · Bu bardak boş · Demli</title>
+<title>404 · Bu sayfa burada yok · Demli</title>
 <meta name="description" content="Aradığın sayfa burada yok.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#efe5d0">
-<link rel="canonical" href="https://demliai.github.io/404.html">
+<meta name="theme-color" content="#EFEBE1">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="assets/img/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fontlar/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/dem.css">
-<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__demli)document.documentElement.classList.remove('js')},2500)</script>
-<script type="module" src="assets/js/site.js"></script>
+<link rel="stylesheet" href="assets/css/demli.css">
+<style>
+  body{display:flex;flex-direction:column}
+  main{flex:1;width:100%;max-width:520px;margin:0 auto;padding:40px 18px 32px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+  .demli{width:150px;margin:0 auto}
+  .demli img{display:block;width:100%;height:auto}
+  h1{font-size:96px;margin:4px 0 10px}
+  .baslik{font-size:30px;margin:0 0 6px}
+  .ac{font:500 14px/1.5 Mono;color:var(--gri);margin:0}
+  .liste{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:11px;text-align:left}
+  .kunye{margin:30px 0 0;font:700 22px El;color:var(--tugla)}
+  @keyframes gel{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .demli,h1,.baslik,.ac,.liste li{animation:gel .5s cubic-bezier(.2,.8,.2,1) both}
+  h1{animation-delay:.06s}.baslik{animation-delay:.12s}.ac{animation-delay:.16s}
+  .liste li:nth-child(1){animation-delay:.22s}.liste li:nth-child(2){animation-delay:.27s}
+  @media (max-height:700px){.demli{width:110px}h1{font-size:72px}}
+</style>
 </head>
 <body>
-<svg class="boya-tanim" aria-hidden="true" focusable="false">
-  <filter id="boya" x="-5%" y="-10%" width="110%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="9" result="g"/>
-    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.45 1.16" result="ga"/>
-    <feComposite in="d" in2="ga" operator="in"/>
-  </filter>
-</svg>
-<canvas id="kagit" aria-hidden="true"></canvas>
-
-<header class="ust">
-  <a class="imza" href="./" aria-label="Demli, ana sayfa">demli</a>
-</header>
-
-<main id="icerik">
-  <section id="bas" aria-labelledby="h-yok">
-    <i class="iz" data-tur="halka" data-r="90" style="right:8%;top:20%"></i>
-    <div class="yok">
-      <div class="demli-kutu">
-        <i class="iz" data-tur="golcuk" data-r="150"></i>
-        <div class="demli" data-demli data-hal="sikilmis" data-kol="down" data-cay=".05" data-ilk-cay=".05">
-          <picture><source type="image/avif" srcset="assets/img/demli/demli-bos-420.avif 420w, assets/img/demli/demli-bos-840.avif 840w" sizes="22vw"><img src="assets/img/demli/demli-bos-420.webp" srcset="assets/img/demli/demli-bos-420.webp 420w, assets/img/demli/demli-bos-840.webp 840w" sizes="22vw" width="840" height="1001" alt="Demli: ince belli çay bardağı, içi neredeyse boş, somurtkan."></picture>
-        </div>
-      </div>
-      <div>
-        <p class="etiket rv">404</p>
-        <h1 id="h-yok" class="rv g1">Bu bardak boş.</h1>
-        <p class="rv g2">Aradığın sayfa burada yok. Taşınmış olabilir, hiç demlenmemiş de olabilir.</p>
-        <div class="dugmeler rv g3"><a class="dugme" href="./">Ana sayfaya dön</a><a class="dugme" href="demli-testi/">Demli Testi</a></div>
-      </div>
-    </div>
-  </section>
+<a class="atla" href="#yollar">Bağlantılara geç</a>
+<main>
+  <div class="demli"><picture><source type="image/avif" srcset="assets/img/demli/demli-bos-420.avif 420w, assets/img/demli/demli-bos-840.avif 840w" sizes="150px"><img src="assets/img/demli/demli-bos-420.webp" srcset="assets/img/demli/demli-bos-420.webp 420w, assets/img/demli/demli-bos-840.webp 840w" sizes="150px" width="840" height="1001" alt="Demli: ince belli çay bardağı, içi neredeyse boş, somurtkan."></picture></div>
+  <h1 class="isaret">404<span class="n" aria-hidden="true"></span></h1>
+  <p class="baslik el-not">Bu sayfa burada yok.</p>
+  <p class="ac">Taşınmış olabilir, hiç yazılmamış da olabilir.</p>
+  <ul class="liste" id="yollar" aria-label="Buradan devam et">
+    <li><a class="satir vurgu" href="./">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></span>
+      <span class="metin"><b>Ana sayfa</b><small>bütün bağlantılar</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="demli-testi/">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></svg></span>
+      <span class="metin"><b>Demli Testi</b><small>aynı görev, tek atış</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+  </ul>
+  <p class="kunye">Demlenmek zaman alır. Bekleriz.</p>
 </main>
-
-<footer class="kunye">
-  <span class="el">Demlenmek zaman alır. Bekleriz.</span>
-</footer>
 </body>
 </html>
