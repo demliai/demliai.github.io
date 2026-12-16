@@ -1,0 +1,2006 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galata Kulesi — İstanbul</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1520;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #f7efe4;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-title {
+      position: fixed;
+      top: 22px;
+      left: 26px;
+      pointer-events: none;
+      z-index: 10;
+      text-shadow: 0 2px 16px rgba(15, 8, 20, 0.55);
+    }
+
+    .hud-title h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff3e0;
+    }
+
+    .hud-title p {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 224, 184, 0.78);
+    }
+
+    .hud-controls {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(22, 16, 26, 0.48);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 214, 165, 0.18);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+      z-index: 10;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(255, 238, 216, 0.85);
+      font-size: 0.76rem;
+      letter-spacing: 0.05em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 198, 130, 0.18);
+      color: #fff6ea;
+    }
+
+    .hud-btn.active {
+      background: rgba(255, 178, 96, 0.28);
+      color: #ffe8c8;
+      box-shadow: inset 0 0 0 1px rgba(255, 200, 135, 0.35);
+    }
+
+    .hud-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 218, 175, 0.2);
+    }
+
+    .hud-hint {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: rgba(255, 232, 204, 0.55);
+      pointer-events: none;
+      z-index: 10;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 680px) {
+      .hud-hint { display: none; }
+      .hud-title h1 { font-size: 1.05rem; }
+      .hud-btn { padding: 5px 9px; font-size: 0.72rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-title">
+    <h1>Galata Kulesi</h1>
+    <p>İstanbul · 1348 · Akşamüstü</p>
+  </div>
+
+  <div class="hud-controls">
+    <button class="hud-btn active" id="btn-overview" type="button">Genel Bakış</button>
+    <button class="hud-btn" id="btn-balcony" type="button">Seyir Balkonu</button>
+    <button class="hud-btn" id="btn-plaza" type="button">Meydan</button>
+    <div class="hud-sep"></div>
+    <button class="hud-btn active" id="btn-orbit" type="button">Dönüş: Açık</button>
+  </div>
+
+  <div class="hud-hint">Sürükle: Döndür · Tekerlek: Yakınlaş</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -------------------------------------------------------------------------
+    // Deterministic PRNG for repeatable architectural details & neighborhood
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rand = mulberry32(1348);
+
+    // -------------------------------------------------------------------------
+    // Scene, Renderer & Camera Setup
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xd88d68, 0.0036);
+
+    const camera = new THREE.PerspectiveCamera(
+      44,
+      window.innerWidth / window.innerHeight,
+      0.4,
+      900
+    );
+    camera.position.set(56, 30, 62);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 31, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.045;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.48;
+    controls.minDistance = 20;
+    controls.maxDistance = 155;
+    controls.maxPolarAngle = Math.PI * 0.492;
+    controls.minPolarAngle = 0.14;
+    controls.enablePan = false;
+    controls.update();
+
+    // -------------------------------------------------------------------------
+    // Procedural Textures (Zero external images)
+    // -------------------------------------------------------------------------
+    function createMasonryTextures({
+      width = 1024,
+      height = 1024,
+      rows = 30,
+      baseCols = 14,
+      brickBands = true,
+      rusticated = false,
+      seed = 42
+    } = {}) {
+      const r = mulberry32(seed);
+
+      const diffCanvas = document.createElement('canvas');
+      diffCanvas.width = width;
+      diffCanvas.height = height;
+      const dctx = diffCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = width;
+      bumpCanvas.height = height;
+      const bctx = bumpCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = width;
+      roughCanvas.height = height;
+      const rctx = roughCanvas.getContext('2d');
+
+      // Mortar base
+      dctx.fillStyle = rusticated ? '#6e6357' : '#857868';
+      dctx.fillRect(0, 0, width, height);
+      bctx.fillStyle = '#242424';
+      bctx.fillRect(0, 0, width, height);
+      rctx.fillStyle = '#e8e8e8';
+      rctx.fillRect(0, 0, width, height);
+
+      const rowH = height / rows;
+      const mortar = rusticated ? 3.2 : 2.1;
+
+      for (let row = 0; row < rows; row++) {
+        const y = row * rowH;
+        const isBrickBand = brickBands && (row % 9 === 4 || row % 9 === 5) && !rusticated;
+        const cols = isBrickBand ? baseCols * 2 : baseCols + Math.floor((r() - 0.5) * 3);
+        const offset = (row % 2) * (width / cols) * 0.5;
+        const cellW = width / cols;
+
+        for (let col = -1; col <= cols; col++) {
+          const jitterW = (r() - 0.5) * cellW * 0.16;
+          const x = col * cellW + offset + jitterW;
+          const w = cellW - mortar;
+          const h = rowH - mortar;
+
+          let R, G, B;
+          if (isBrickBand) {
+            // Subtle Genoese/Byzantine weathered terracotta-ochre stone-brick band
+            const v = (r() - 0.5) * 20;
+            R = 166 + v;
+            G = 122 + v * 0.8;
+            B = 98 + v * 0.65;
+          } else if (rusticated) {
+            const v = (r() - 0.5) * 26;
+            R = 162 + v;
+            G = 150 + v * 0.94;
+            B = 132 + v * 0.86;
+          } else {
+            // Authentic Galata warm limestone & weathered sandstone variation
+            const tone = r();
+            const v = (r() - 0.5) * 24;
+            if (tone < 0.22) {
+              R = 165 + v; G = 154 + v; B = 138 + v;
+            } else if (tone < 0.72) {
+              R = 186 + v; G = 172 + v * 0.95; B = 149 + v * 0.88;
+            } else {
+              R = 199 + v; G = 181 + v * 0.9; B = 153 + v * 0.82;
+            }
+          }
+
+          dctx.fillStyle = `rgb(${R | 0}, ${G | 0}, ${B | 0})`;
+          dctx.fillRect(x, y, w, h);
+
+          // Subtle internal bevel / stone highlight
+          dctx.fillStyle = 'rgba(255, 245, 225, 0.08)';
+          dctx.fillRect(x, y, w, 2.2);
+          dctx.fillStyle = 'rgba(40, 30, 22, 0.12)';
+          dctx.fillRect(x, y + h - 2.4, w, 2.4);
+
+          // Bump height per block
+          const bVal = (rusticated ? 175 : 155) + Math.floor((r() - 0.5) * 65);
+          bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+          bctx.fillRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
+
+          // Roughness variation per stone
+          const rVal = 190 + Math.floor((r() - 0.5) * 45);
+          rctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+          rctx.fillRect(x, y, w, h);
+        }
+      }
+
+      // Fine mineral speckle & weathering streaks
+      for (let i = 0; i < 6500; i++) {
+        const sx = r() * width;
+        const sy = r() * height;
+        const sz = 1 + r() * 2.4;
+        const dark = r() > 0.45;
+        dctx.fillStyle = dark ? 'rgba(45, 36, 28, 0.07)' : 'rgba(255, 245, 228, 0.06)';
+        dctx.fillRect(sx, sy, sz, sz);
+      }
+
+      for (let i = 0; i < 45; i++) {
+        const gx = r() * width;
+        const gw = 8 + r() * 26;
+        const grad = dctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, 'rgba(42, 35, 28, 0.11)');
+        grad.addColorStop(0.5, 'rgba(42, 35, 28, 0.03)');
+        grad.addColorStop(1, 'rgba(42, 35, 28, 0.12)');
+        dctx.fillStyle = grad;
+        dctx.fillRect(gx, 0, gw, height);
+      }
+
+      const map = new THREE.CanvasTexture(diffCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+
+      return { map, bumpMap, roughnessMap };
+    }
+
+    function createLeadRoofTextures() {
+      const size = 512;
+      const r = mulberry32(991);
+
+      const diff = document.createElement('canvas');
+      diff.width = diff.height = size;
+      const dctx = diff.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = bump.height = size;
+      const bctx = bump.getContext('2d');
+
+      // Base weathered Istanbul lead (kurşun) bluish-slate tone
+      const bgGrad = dctx.createLinearGradient(0, 0, 0, size);
+      bgGrad.addColorStop(0, '#46505c');
+      bgGrad.addColorStop(0.45, '#596472');
+      bgGrad.addColorStop(1, '#3e4752');
+      dctx.fillStyle = bgGrad;
+      dctx.fillRect(0, 0, size, size);
+
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, size, size);
+
+      // Vertical lead sheet panels
+      const panels = 16;
+      const pw = size / panels;
+      for (let i = 0; i < panels; i++) {
+        const x = i * pw;
+        const shade = (r() - 0.5) * 16;
+        dctx.fillStyle = `rgba(${90 + shade}, ${102 + shade}, ${116 + shade}, 0.28)`;
+        dctx.fillRect(x, 0, pw, size);
+
+        // Standing seam line
+        dctx.fillStyle = 'rgba(26, 32, 38, 0.55)';
+        dctx.fillRect(x, 0, 2.5, size);
+        dctx.fillStyle = 'rgba(190, 205, 220, 0.25)';
+        dctx.fillRect(x + 2.5, 0, 1.5, size);
+
+        bctx.fillStyle = '#e5e5e5';
+        bctx.fillRect(x, 0, 3, size);
+      }
+
+      // Horizontal folded lead sheet joints
+      for (let y = 0; y < size; y += 64) {
+        dctx.fillStyle = 'rgba(28, 34, 42, 0.38)';
+        dctx.fillRect(0, y, size, 2);
+        bctx.fillStyle = '#b8b8b8';
+        bctx.fillRect(0, y, size, 2);
+      }
+
+      // Subtle patina & rain streaks
+      for (let i = 0; i < 1800; i++) {
+        const sx = r() * size;
+        const sy = r() * size;
+        dctx.fillStyle = r() > 0.5 ? 'rgba(200, 215, 225, 0.045)' : 'rgba(20, 25, 32, 0.06)';
+        dctx.fillRect(sx, sy, 2 + r() * 4, 4 + r() * 14);
+      }
+
+      const map = new THREE.CanvasTexture(diff);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(2, 1);
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2, 1);
+
+      return { map, bumpMap };
+    }
+
+    function createCobblestoneTextures() {
+      const size = 512;
+      const r = mulberry32(2025);
+
+      const diff = document.createElement('canvas');
+      diff.width = diff.height = size;
+      const dctx = diff.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = bump.height = size;
+      const bctx = bump.getContext('2d');
+
+      dctx.fillStyle = '#584f48';
+      dctx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#202020';
+      bctx.fillRect(0, 0, size, size);
+
+      const rows = 20;
+      const cols = 20;
+      const cw = size / cols;
+      const ch = size / rows;
+
+      for (let row = 0; row < rows; row++) {
+        const shift = (row % 2) * (cw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const x = col * cw + shift + (r() - 0.5) * 2.5;
+          const y = row * ch + (r() - 0.5) * 2.0;
+          const w = cw - 3.2;
+          const h = ch - 3.2;
+
+          const v = (r() - 0.5) * 32;
+          const warm = r() * 12;
+          dctx.fillStyle = `rgb(${(128 + v + warm) | 0}, ${(119 + v + warm * 0.7) | 0}, ${(111 + v) | 0})`;
+          dctx.beginPath();
+          dctx.roundRect(x, y, w, h, 4);
+          dctx.fill();
+
+          const bv = 155 + Math.floor((r() - 0.5) * 60);
+          bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          bctx.beginPath();
+          bctx.roundRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2), 3);
+          bctx.fill();
+        }
+      }
+
+      const map = new THREE.CanvasTexture(diff);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(16, 16);
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(16, 16);
+
+      return { map, bumpMap };
+    }
+
+    function createGlowTexture(inner = 'rgba(255, 224, 160, 1)', mid = 'rgba(255, 168, 84, 0.35)') {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.28, mid);
+      g.addColorStop(1, 'rgba(255, 140, 60, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const shaftTex = createMasonryTextures({ rows: 34, baseCols: 15, brickBands: true, seed: 101 });
+    shaftTex.map.repeat.set(3, 2.2);
+    shaftTex.bumpMap.repeat.set(3, 2.2);
+    shaftTex.roughnessMap.repeat.set(3, 2.2);
+
+    const plinthTex = createMasonryTextures({ rows: 12, baseCols: 12, brickBands: false, rusticated: true, seed: 202 });
+    plinthTex.map.repeat.set(3.5, 1);
+    plinthTex.bumpMap.repeat.set(3.5, 1);
+    plinthTex.roughnessMap.repeat.set(3.5, 1);
+
+    const leadTex = createLeadRoofTextures();
+    const cobbleTex = createCobblestoneTextures();
+    const glowTex = createGlowTexture();
+
+    // -------------------------------------------------------------------------
+    // Late Afternoon / Golden Hour Sky Dome Shader (Akşamüstü Gökyüzü)
+    // -------------------------------------------------------------------------
+    const sunDirection = new THREE.Vector3(-0.76, 0.255, -0.595).normalize();
+
+    const skyGeo = new THREE.SphereGeometry(480, 48, 32);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uSunDir: { value: sunDirection.clone() },
+        uZenithColor: { value: new THREE.Color('#27436e') },
+        uMidSkyColor: { value: new THREE.Color('#7a6382') },
+        uHorizonColor: { value: new THREE.Color('#e8935d') },
+        uSunGlowColor: { value: new THREE.Color('#ffcb7d') },
+        uGroundColor: { value: new THREE.Color('#473134') }
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uSunDir;
+        uniform vec3 uZenithColor;
+        uniform vec3 uMidSkyColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunGlowColor;
+        uniform vec3 uGroundColor;
+        varying vec3 vWorldPos;
+
+        // Soft wispy golden-hour clouds
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += amp * noise(p);
+            p *= 2.04;
+            amp *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = dir.y;
+
+          // Sky vertical gradient
+          vec3 sky;
+          if (h >= 0.0) {
+            float t1 = smoothstep(0.0, 0.26, h);
+            float t2 = smoothstep(0.18, 0.85, h);
+            sky = mix(uHorizonColor, uMidSkyColor, t1);
+            sky = mix(sky, uZenithColor, t2);
+          } else {
+            sky = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.25, h));
+          }
+
+          // Directional golden sunset scattering
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float horizonBand = exp(-abs(h) * 6.5);
+          sky += uSunGlowColor * pow(sunDot, 5.0) * 0.42;
+          sky += vec3(1.0, 0.58, 0.32) * pow(sunDot, 2.2) * horizonBand * 0.32;
+
+          // Glowing sun disc + atmospheric corona
+          float sunHalo = pow(sunDot, 64.0) * 0.85;
+          float sunDisc = smoothstep(0.9991, 0.99965, sunDot) * 2.4;
+          sky += vec3(1.0, 0.92, 0.72) * (sunHalo + sunDisc);
+
+          // High soft sunlit cirrus clouds
+          if (h > 0.03) {
+            vec2 cloudUV = dir.xz / (h + 0.18) * 1.45;
+            float c = fbm(cloudUV + vec2(1.7, -0.8));
+            float cloudMask = smoothstep(0.47, 0.78, c) * smoothstep(0.03, 0.22, h) * smoothstep(0.85, 0.25, h);
+            vec3 cloudCol = mix(vec3(0.96, 0.67, 0.52), vec3(1.0, 0.88, 0.68), pow(sunDot, 1.5));
+            sky = mix(sky, cloudCol, cloudMask * 0.48);
+          }
+
+          gl_FragColor = vec4(sky, 1.0);
+        }
+      `
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyDome);
+
+    // -------------------------------------------------------------------------
+    // Golden Hour Lighting Setup (Akşamüstü Işığı)
+    // -------------------------------------------------------------------------
+    // Low golden directional sun casting long warm shadows
+    const sunLight = new THREE.DirectionalLight(0xffb469, 3.15);
+    sunLight.position.copy(sunDirection).multiplyScalar(145);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 20;
+    sunLight.shadow.camera.far = 310;
+    const d = 78;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d + 12;
+    sunLight.shadow.camera.bottom = -d + 12;
+    sunLight.shadow.bias = -0.00045;
+    sunLight.shadow.normalBias = 0.04;
+    scene.add(sunLight);
+
+    // Cool violet-blue twilight sky fill + warm stone ground bounce
+    const hemiLight = new THREE.HemisphereLight(0x7c97c9, 0x8f5d42, 0.95);
+    scene.add(hemiLight);
+
+    // Gentle cool-lavender bounce from the shadow side (Bosphorus sky reflection)
+    const bounceLight = new THREE.DirectionalLight(0x7c93c4, 0.55);
+    bounceLight.position.set(80, 45, 70);
+    scene.add(bounceLight);
+
+    // Warm golden architectural floodlights grazing the base of Galata Tower
+    const uplightPositions = [
+      [11.5, 1.4, 9.5],
+      [-11.5, 1.4, 9.5],
+      [0, 1.4, -13.5]
+    ];
+    uplightPositions.forEach(([x, y, z]) => {
+      const up = new THREE.PointLight(0xffa14a, 24, 34, 1.7);
+      up.position.set(x, y, z);
+      scene.add(up);
+    });
+
+    // Warm gallery light emanating softly around the upper observation floor
+    const balconyWarmLight = new THREE.PointLight(0xffb35c, 22, 26, 1.6);
+    balconyWarmLight.position.set(0, 44.2, 0);
+    scene.add(balconyWarmLight);
+
+    // -------------------------------------------------------------------------
+    // Shared Architectural Materials
+    // -------------------------------------------------------------------------
+    const towerStoneMat = new THREE.MeshStandardMaterial({
+      map: shaftTex.map,
+      bumpMap: shaftTex.bumpMap,
+      bumpScale: 0.24,
+      roughnessMap: shaftTex.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.03
+    });
+
+    const plinthStoneMat = new THREE.MeshStandardMaterial({
+      map: plinthTex.map,
+      bumpMap: plinthTex.bumpMap,
+      bumpScale: 0.34,
+      roughnessMap: plinthTex.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.03
+    });
+
+    const carvedStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xcabaa2,
+      roughness: 0.82,
+      metalness: 0.04
+    });
+
+    const darkStoneTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xa4947e,
+      roughness: 0.86,
+      metalness: 0.04
+    });
+
+    const leadRoofMat = new THREE.MeshStandardMaterial({
+      map: leadTex.map,
+      bumpMap: leadTex.bumpMap,
+      bumpScale: 0.12,
+      roughness: 0.44,
+      metalness: 0.52
+    });
+
+    const leadRibMat = new THREE.MeshStandardMaterial({
+      color: 0x3b444f,
+      roughness: 0.38,
+      metalness: 0.62
+    });
+
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x202226,
+      roughness: 0.48,
+      metalness: 0.78
+    });
+
+    const bronzeFinialMat = new THREE.MeshStandardMaterial({
+      color: 0x8f744c,
+      roughness: 0.32,
+      metalness: 0.86
+    });
+
+    const oakDoorMat = new THREE.MeshStandardMaterial({
+      color: 0x4b2e1e,
+      roughness: 0.76,
+      metalness: 0.08
+    });
+
+    const darkWindowGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x1b222c,
+      roughness: 0.16,
+      metalness: 0.65
+    });
+
+    const warmWindowGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xffd592,
+      emissive: new THREE.Color(0xff9d3b),
+      emissiveIntensity: 1.45,
+      roughness: 0.22,
+      metalness: 0.1
+    });
+
+    const softWarmGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xe8b574,
+      emissive: new THREE.Color(0xf58b32),
+      emissiveIntensity: 0.82,
+      roughness: 0.25,
+      metalness: 0.15
+    });
+
+    // -------------------------------------------------------------------------
+    // Helper: Build Authentic Arched Window Assembly
+    // -------------------------------------------------------------------------
+    function createArchedWindow({
+      width = 1.1,
+      height = 2.0,
+      depth = 0.5,
+      litMode = 'dark', // 'dark' | 'soft' | 'warm'
+      withMullions = true
+    }) {
+      const group = new THREE.Group();
+      const archR = width * 0.5;
+      const rectH = Math.max(0.25, height - archR);
+
+      // Outer stone surround (frame with semicircular arch top)
+      const outerShape = new THREE.Shape();
+      const fw = width * 0.5 + 0.18;
+      outerShape.moveTo(-fw, -height * 0.5);
+      outerShape.lineTo(fw, -height * 0.5);
+      outerShape.lineTo(fw, -height * 0.5 + rectH);
+      outerShape.absarc(0, -height * 0.5 + rectH, fw, 0, Math.PI, false);
+      outerShape.lineTo(-fw, -height * 0.5);
+
+      const holePath = new THREE.Path();
+      const hw = width * 0.5;
+      holePath.moveTo(-hw, -height * 0.5 + 0.02);
+      holePath.lineTo(-hw, -height * 0.5 + rectH);
+      holePath.absarc(0, -height * 0.5 + rectH, hw, Math.PI, 0, true);
+      holePath.lineTo(hw, -height * 0.5 + 0.02);
+      holePath.closePath();
+      outerShape.holes.push(holePath);
+
+      const surroundGeo = new THREE.ExtrudeGeometry(outerShape, {
+        depth: depth,
+        bevelEnabled: true,
+        bevelThickness: 0.035,
+        bevelSize: 0.035,
+        bevelSegments: 2,
+        curveSegments: 14
+      });
+      // Embed back of stone surround into the curved wall (-0.20) and project outward (+depth - 0.20)
+      const backEmbed = Math.min(0.20, depth * 0.42);
+      surroundGeo.translate(0, 0, -backEmbed);
+      const surround = new THREE.Mesh(surroundGeo, carvedStoneMat);
+      surround.castShadow = true;
+      surround.receiveShadow = true;
+      group.add(surround);
+
+      // Projecting stone sill at bottom
+      const frontZ = depth - backEmbed;
+      const sillGeo = new THREE.BoxGeometry(width + 0.54, 0.18, depth + 0.16);
+      const sill = new THREE.Mesh(sillGeo, carvedStoneMat);
+      sill.position.set(0, -height * 0.5 - 0.05, frontZ - depth * 0.5 + 0.1);
+      sill.castShadow = true;
+      sill.receiveShadow = true;
+      group.add(sill);
+
+      // Keystone at arch crown
+      const keyGeo = new THREE.BoxGeometry(0.22, 0.28, frontZ + 0.16);
+      const keystone = new THREE.Mesh(keyGeo, carvedStoneMat);
+      keystone.position.set(0, -height * 0.5 + rectH + fw - 0.03, frontZ * 0.5 + 0.03);
+      group.add(keystone);
+
+      // Recessed arched glass pane — placed strictly outside the curved cylinder wall (z > 0)
+      const glassZ = 0.065;
+      const glassShape = new THREE.Shape();
+      glassShape.moveTo(-hw, -height * 0.5 + 0.02);
+      glassShape.lineTo(hw, -height * 0.5 + 0.02);
+      glassShape.lineTo(hw, -height * 0.5 + rectH);
+      glassShape.absarc(0, -height * 0.5 + rectH, hw, 0, Math.PI, false);
+      glassShape.closePath();
+
+      const glassGeo = new THREE.ShapeGeometry(glassShape, 14);
+      const glassMat =
+        litMode === 'warm'
+          ? warmWindowGlassMat
+          : litMode === 'soft'
+            ? softWarmGlassMat
+            : darkWindowGlassMat;
+      const glass = new THREE.Mesh(glassGeo, glassMat);
+      glass.position.z = glassZ;
+      group.add(glass);
+
+      // Mullion bars (dark iron/wood) sitting cleanly in front of the glass inside the reveal
+      if (withMullions) {
+        const mullionZ = glassZ + 0.045;
+        const vBar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.055, height - 0.08, 0.06),
+          ironMat
+        );
+        vBar.position.set(0, 0, mullionZ);
+        group.add(vBar);
+
+        const hBar = new THREE.Mesh(
+          new THREE.BoxGeometry(width - 0.04, 0.055, 0.06),
+          ironMat
+        );
+        hBar.position.set(0, -height * 0.5 + rectH, mullionZ);
+        group.add(hBar);
+
+        if (height > 2.2) {
+          const hBar2 = new THREE.Mesh(
+            new THREE.BoxGeometry(width - 0.04, 0.05, 0.06),
+            ironMat
+          );
+          hBar2.position.set(0, -height * 0.5 + rectH * 0.5, mullionZ);
+          group.add(hBar2);
+        }
+      }
+
+      return group;
+    }
+
+    // -------------------------------------------------------------------------
+    // Build Galata Kulesi (Authentic Multi-Tier Genoese/Ottoman Architecture)
+    // -------------------------------------------------------------------------
+    const tower = new THREE.Group();
+    scene.add(tower);
+
+    // 1. Stepped circular granite podium at base
+    const podium1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(10.6, 10.9, 0.28, 48),
+      darkStoneTrimMat
+    );
+    podium1.position.y = 0.14;
+    podium1.receiveShadow = true;
+    tower.add(podium1);
+
+    const podium2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(9.65, 9.85, 0.26, 48),
+      carvedStoneMat
+    );
+    podium2.position.y = 0.41;
+    podium2.receiveShadow = true;
+    tower.add(podium2);
+
+    // 2. Rusticated Stone Plinth (Kaide: y = 0.54 -> 5.25)
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.46, 8.9, 4.72, 48),
+      plinthStoneMat
+    );
+    plinth.position.y = 2.9;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    tower.add(plinth);
+
+    // Molded water-table cornice capping the plinth
+    function addStoneBeltCourse(y, radius, thickness = 0.36, projection = 0.24) {
+      const pts = [
+        new THREE.Vector2(radius - 0.06, -thickness * 0.55),
+        new THREE.Vector2(radius + projection * 0.72, -thickness * 0.35),
+        new THREE.Vector2(radius + projection, 0),
+        new THREE.Vector2(radius + projection * 0.85, thickness * 0.38),
+        new THREE.Vector2(radius - 0.04, thickness * 0.55)
+      ];
+      const geo = new THREE.LatheGeometry(pts, 48);
+      const mesh = new THREE.Mesh(geo, carvedStoneMat);
+      mesh.position.y = y;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      tower.add(mesh);
+    }
+
+    addStoneBeltCourse(5.26, 8.46, 0.46, 0.32);
+
+    // 3. Main Cylindrical Shaft (y = 5.25 -> 40.3, subtle authentic taper)
+    const mainShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.82, 8.44, 35.05, 56, 4),
+      towerStoneMat
+    );
+    mainShaft.position.y = 5.25 + 35.05 / 2;
+    mainShaft.castShadow = true;
+    mainShaft.receiveShadow = true;
+    tower.add(mainShaft);
+
+    // Horizontal stone stringcourses dividing the stories
+    addStoneBeltCourse(14.6, 8.26, 0.34, 0.22);
+    addStoneBeltCourse(24.0, 8.10, 0.34, 0.22);
+    addStoneBeltCourse(33.3, 7.94, 0.38, 0.26);
+    addStoneBeltCourse(39.4, 7.83, 0.32, 0.20);
+
+    // Helper to get exact shaft radius at height y
+    function shaftRadiusAt(y) {
+      const t = (y - 5.25) / 35.05;
+      return THREE.MathUtils.lerp(8.44, 7.82, THREE.MathUtils.clamp(t, 0, 1));
+    }
+
+    // 4. Main Entrance Portal (Arched Stone Doorway + Steps) at +Z
+    {
+      const portal = new THREE.Group();
+      const portalR = 8.66;
+      portal.position.set(0, 0.54, portalR);
+
+      // Projecting stone portico mass (front face sits at z = +0.15)
+      const porticoBlock = new THREE.Mesh(
+        new THREE.BoxGeometry(3.85, 4.72, 1.3),
+        plinthStoneMat
+      );
+      porticoBlock.position.set(0, 2.36, -0.50);
+      porticoBlock.castShadow = true;
+      porticoBlock.receiveShadow = true;
+      portal.add(porticoBlock);
+
+      // Decorative molded stone pediment cap over doorway
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(4.25, 0.34, 1.75),
+        carvedStoneMat
+      );
+      cap.position.set(0, 4.74, -0.22);
+      cap.castShadow = true;
+      portal.add(cap);
+
+      // Arched doorway surround mounted flush to portico front (z = +0.15)
+      const doorArch = createArchedWindow({
+        width: 2.15,
+        height: 3.65,
+        depth: 0.62,
+        litMode: 'soft',
+        withMullions: false
+      });
+      doorArch.position.set(0, 2.1, 0.15);
+      portal.add(doorArch);
+
+      // Double oak door leaves sitting inside the lower arch reveal
+      const doorLeaves = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 2.52, 0.12),
+        oakDoorMat
+      );
+      doorLeaves.position.set(0, 1.54, 0.25);
+      portal.add(doorLeaves);
+
+      // Center meeting stile & wrought-iron door trim
+      const centerBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 2.52, 0.16),
+        ironMat
+      );
+      centerBar.position.set(0, 1.54, 0.27);
+      portal.add(centerBar);
+
+      const transomBar = new THREE.Mesh(
+        new THREE.BoxGeometry(2.14, 0.1, 0.18),
+        ironMat
+      );
+      transomBar.position.set(0, 2.82, 0.28);
+      portal.add(transomBar);
+
+      // Warm welcome lantern above portal
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 10),
+        warmWindowGlassMat
+      );
+      lantern.position.set(0, 4.3, 0.64);
+      portal.add(lantern);
+
+      const portalGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xffb866,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      portalGlow.scale.set(2.2, 2.2, 1);
+      portalGlow.position.set(0, 4.3, 0.68);
+      portal.add(portalGlow);
+
+      // Entrance steps
+      for (let s = 0; s < 3; s++) {
+        const step = new THREE.Mesh(
+          new THREE.BoxGeometry(3.6 + s * 0.45, 0.22, 0.55),
+          carvedStoneMat
+        );
+        step.position.set(0, 0.11 - s * 0.16, 0.68 + s * 0.46);
+        step.receiveShadow = true;
+        step.castShadow = true;
+        portal.add(step);
+      }
+
+      tower.add(portal);
+    }
+
+    // 5. Rings of Arched Windows up the Cylindrical Shaft
+    const windowTiers = [
+      // Lower narrow slit-arched windows
+      { y: 10.4, count: 8, width: 0.78, height: 1.55, offset: Math.PI / 8, litChance: 0.25, mullions: false },
+      // Mid-lower arched windows
+      { y: 19.6, count: 8, width: 1.02, height: 1.95, offset: 0, litChance: 0.4, mullions: true },
+      // Mid-upper arched windows
+      { y: 28.9, count: 10, width: 1.12, height: 2.15, offset: Math.PI / 10, litChance: 0.55, mullions: true },
+      // Iconic upper grand arched gallery windows just under the corbels
+      { y: 36.5, count: 12, width: 1.42, height: 2.85, offset: 0, litChance: 0.85, mullions: true }
+    ];
+
+    windowTiers.forEach((tier) => {
+      const r = shaftRadiusAt(tier.y);
+      for (let i = 0; i < tier.count; i++) {
+        const angle = (i / tier.count) * Math.PI * 2 + tier.offset;
+        const litRoll = rand();
+        const litMode =
+          litRoll < tier.litChance * 0.55
+            ? 'warm'
+            : litRoll < tier.litChance
+              ? 'soft'
+              : 'dark';
+
+        const win = createArchedWindow({
+          width: tier.width,
+          height: tier.height,
+          depth: 0.50,
+          litMode,
+          withMullions: tier.mullions
+        });
+        win.position.set(Math.sin(angle) * r, tier.y, Math.cos(angle) * r);
+        win.rotation.y = angle;
+        tower.add(win);
+      }
+    });
+
+    // 6. Corbeled Observation Balcony (Seyir Balkonu: y = 39.5 -> 43.1)
+    const corbelCount = 36;
+    // Build a stepped carved stone corbel profile
+    const corbelShape = new THREE.Shape();
+    corbelShape.moveTo(0, 0);
+    corbelShape.lineTo(0.28, 0);
+    corbelShape.lineTo(0.42, 0.42);
+    corbelShape.lineTo(0.76, 0.72);
+    corbelShape.lineTo(0.94, 1.15);
+    corbelShape.lineTo(1.48, 1.48);
+    corbelShape.lineTo(1.56, 1.82);
+    corbelShape.lineTo(0, 1.82);
+    corbelShape.closePath();
+
+    const corbelGeo = new THREE.ExtrudeGeometry(corbelShape, {
+      depth: 0.34,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.03,
+      bevelSegments: 2
+    });
+    corbelGeo.translate(0, 0, -0.17);
+
+    for (let i = 0; i < corbelCount; i++) {
+      const angle = (i / corbelCount) * Math.PI * 2;
+      const corbel = new THREE.Mesh(corbelGeo, carvedStoneMat);
+      const baseR = 7.72;
+      corbel.position.set(Math.sin(angle) * baseR, 39.52, Math.cos(angle) * baseR);
+      // Orient X axis radially outward from center
+      corbel.rotation.y = angle - Math.PI / 2;
+      corbel.castShadow = true;
+      corbel.receiveShadow = true;
+      tower.add(corbel);
+    }
+
+    // Balcony stone floor slab with classical molded edge cornice
+    const balconyProfile = [
+      new THREE.Vector2(6.8, 41.22),
+      new THREE.Vector2(9.18, 41.22),
+      new THREE.Vector2(9.46, 41.42),
+      new THREE.Vector2(9.55, 41.68),
+      new THREE.Vector2(9.42, 41.82),
+      new THREE.Vector2(6.8, 41.82)
+    ];
+    const balconySlab = new THREE.Mesh(
+      new THREE.LatheGeometry(balconyProfile, 64),
+      carvedStoneMat
+    );
+    balconySlab.castShadow = true;
+    balconySlab.receiveShadow = true;
+    tower.add(balconySlab);
+
+    // Ornate Wrought-Iron Balcony Railing (Ferforje Korkuluk)
+    const railR = 9.32;
+    const railBaseY = 41.82;
+    const railHeight = 1.28;
+
+    // Horizontal top, mid-top & bottom iron rings
+    [railBaseY + 0.08, railBaseY + railHeight - 0.16, railBaseY + railHeight].forEach((ry, idx) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(railR, idx === 2 ? 0.055 : 0.035, 10, 72),
+        ironMat
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = ry;
+      ring.castShadow = true;
+      tower.add(ring);
+    });
+
+    // Vertical iron pickets & ornamental corner posts with finials
+    const picketCount = 108;
+    const picketGeo = new THREE.CylinderGeometry(0.022, 0.022, railHeight, 6);
+    const postGeo = new THREE.CylinderGeometry(0.055, 0.065, railHeight + 0.14, 8);
+    const finialBallGeo = new THREE.SphereGeometry(0.085, 8, 8);
+    const scrollRingGeo = new THREE.TorusGeometry(0.11, 0.02, 6, 12);
+
+    const picketInst = new THREE.InstancedMesh(picketGeo, ironMat, picketCount);
+    const dummy = new THREE.Object3D();
+
+    for (let i = 0; i < picketCount; i++) {
+      const angle = (i / picketCount) * Math.PI * 2;
+      const px = Math.sin(angle) * railR;
+      const pz = Math.cos(angle) * railR;
+
+      dummy.position.set(px, railBaseY + railHeight * 0.5, pz);
+      dummy.rotation.set(0, angle, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      picketInst.setMatrixAt(i, dummy.matrix);
+
+      // Decorative filigree rings in the upper frieze of the iron railing
+      if (i % 2 === 0) {
+        const scroll = new THREE.Mesh(scrollRingGeo, ironMat);
+        scroll.position.set(px, railBaseY + railHeight - 0.08, pz);
+        scroll.rotation.y = angle;
+        tower.add(scroll);
+      }
+
+      // Main sturdy wrought-iron posts every 6th picket (18 posts)
+      if (i % 6 === 0) {
+        const post = new THREE.Mesh(postGeo, ironMat);
+        post.position.set(px, railBaseY + railHeight * 0.5 + 0.06, pz);
+        post.castShadow = true;
+        tower.add(post);
+
+        const ball = new THREE.Mesh(finialBallGeo, bronzeFinialMat);
+        ball.position.set(px, railBaseY + railHeight + 0.16, pz);
+        tower.add(ball);
+      }
+    }
+    picketInst.instanceMatrix.needsUpdate = true;
+    tower.add(picketInst);
+
+    // 7. Upper Attic / Clerestory Drum (Üst Kat: y = 41.82 -> 47.45)
+    const upperDrumR = 6.95;
+    const upperDrumH = 5.65;
+    const upperDrum = new THREE.Mesh(
+      new THREE.CylinderGeometry(upperDrumR - 0.08, upperDrumR, upperDrumH, 48),
+      towerStoneMat
+    );
+    upperDrum.position.y = 41.82 + upperDrumH / 2;
+    upperDrum.castShadow = true;
+    upperDrum.receiveShadow = true;
+    tower.add(upperDrum);
+
+    // 14 Tall Arched Gallery Windows / Balcony Doors around the Upper Drum
+    const upperWinCount = 14;
+    for (let i = 0; i < upperWinCount; i++) {
+      const angle = (i / upperWinCount) * Math.PI * 2;
+      const win = createArchedWindow({
+        width: 1.48,
+        height: 3.35,
+        depth: 0.48,
+        litMode: i % 3 === 0 ? 'soft' : 'warm',
+        withMullions: true
+      });
+      win.position.set(
+        Math.sin(angle) * upperDrumR,
+        43.85,
+        Math.cos(angle) * upperDrumR
+      );
+      win.rotation.y = angle;
+      tower.add(win);
+
+      // Subtle warm vintage balcony wall lanterns on alternating piers
+      if (i % 2 === 0) {
+        const lampAngle = angle + Math.PI / upperWinCount;
+        const lx = Math.sin(lampAngle) * (upperDrumR + 0.25);
+        const lz = Math.cos(lampAngle) * (upperDrumR + 0.25);
+
+        const lampBulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 10, 8),
+          warmWindowGlassMat
+        );
+        lampBulb.position.set(lx, 44.5, lz);
+        tower.add(lampBulb);
+
+        const glow = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowTex,
+            color: 0xffb357,
+            transparent: true,
+            opacity: 0.58,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        glow.scale.set(1.9, 1.9, 1);
+        glow.position.set(lx, 44.5, lz);
+        tower.add(glow);
+      }
+    }
+
+    // Classical cornice & dentil frieze under the conical roof eaves
+    const eaveProfile = [
+      new THREE.Vector2(6.82, 46.75),
+      new THREE.Vector2(7.05, 46.92),
+      new THREE.Vector2(7.24, 47.16),
+      new THREE.Vector2(7.52, 47.42),
+      new THREE.Vector2(7.52, 47.56),
+      new THREE.Vector2(6.8, 47.56)
+    ];
+    const eaveCornice = new THREE.Mesh(
+      new THREE.LatheGeometry(eaveProfile, 48),
+      carvedStoneMat
+    );
+    eaveCornice.castShadow = true;
+    eaveCornice.receiveShadow = true;
+    tower.add(eaveCornice);
+
+    // Ring of dentil stone blocks under the eave cornice
+    const dentilCount = 56;
+    const dentilGeo = new THREE.BoxGeometry(0.24, 0.28, 0.28);
+    const dentilInst = new THREE.InstancedMesh(dentilGeo, carvedStoneMat, dentilCount);
+    for (let i = 0; i < dentilCount; i++) {
+      const a = (i / dentilCount) * Math.PI * 2;
+      dummy.position.set(Math.sin(a) * 7.08, 47.06, Math.cos(a) * 7.08);
+      dummy.rotation.set(0, a, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      dentilInst.setMatrixAt(i, dummy.matrix);
+    }
+    dentilInst.instanceMatrix.needsUpdate = true;
+    tower.add(dentilInst);
+
+    // 8. Iconic Conical Lead Roof (Kurşun Külah: y = 47.45 -> 61.0)
+    const roofBaseY = 47.45;
+    const roofHeight = 13.55;
+    const roofBottomR = 7.68;
+    const roofTopR = 0.26;
+
+    // Slightly flared lead eave skirt transitioning smoothly into the steep cone
+    const roofProfile = [
+      new THREE.Vector2(roofBottomR + 0.22, roofBaseY - 0.08),
+      new THREE.Vector2(roofBottomR + 0.04, roofBaseY + 0.36),
+      new THREE.Vector2(THREE.MathUtils.lerp(roofBottomR, roofTopR, 0.06), roofBaseY + roofHeight * 0.06),
+      new THREE.Vector2(THREE.MathUtils.lerp(roofBottomR, roofTopR, 0.5), roofBaseY + roofHeight * 0.5),
+      new THREE.Vector2(roofTopR, roofBaseY + roofHeight)
+    ];
+    const roofGeo = new THREE.LatheGeometry(roofProfile, 56);
+    const roofMesh = new THREE.Mesh(roofGeo, leadRoofMat);
+    roofMesh.castShadow = true;
+    roofMesh.receiveShadow = true;
+    tower.add(roofMesh);
+
+    // Raised vertical lead standing seams running cleanly up the cone slope
+    const seamCount = 28;
+    const slopeDx = roofBottomR - roofTopR;
+    const slopeDy = roofHeight;
+    const slopeLen = Math.hypot(slopeDx, slopeDy);
+    const slopeTilt = Math.atan2(slopeDx, slopeDy);
+
+    const seamGeo = new THREE.BoxGeometry(0.075, slopeLen * 0.94, 0.09);
+    for (let i = 0; i < seamCount; i++) {
+      const a = (i / seamCount) * Math.PI * 2;
+      const midR = (roofBottomR + roofTopR) * 0.5 + 0.025;
+      const midY = roofBaseY + roofHeight * 0.52;
+
+      const seamPivot = new THREE.Group();
+      seamPivot.rotation.y = a;
+
+      const seam = new THREE.Mesh(seamGeo, leadRibMat);
+      seam.position.set(0, midY, midR);
+      seam.rotation.x = -slopeTilt;
+      seamPivot.add(seam);
+      tower.add(seamPivot);
+    }
+
+    // Subtle horizontal ornamental lead bands on the cone
+    [0.24, 0.54, 0.82].forEach((frac) => {
+      const bandY = roofBaseY + roofHeight * frac;
+      const bandR = THREE.MathUtils.lerp(roofBottomR, roofTopR, frac) + 0.03;
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(bandR, 0.065, 8, 56),
+        leadRibMat
+      );
+      band.rotation.x = Math.PI / 2;
+      band.position.y = bandY;
+      tower.add(band);
+    });
+
+    // 8 Iconic Arched Dormer Windows (Çatı Pencereleri) around the Conical Roof
+    const dormerCount = 8;
+    const dormerY = roofBaseY + 3.1;
+    const dormerBaseR = 5.65;
+
+    for (let i = 0; i < dormerCount; i++) {
+      const angle = (i / dormerCount) * Math.PI * 2 + Math.PI / 8;
+      const dormer = new THREE.Group();
+
+      // Side body projecting horizontally out from cone (front face at z = +0.55)
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 1.38, 2.2),
+        leadRibMat
+      );
+      body.position.set(0, -0.08, -0.55);
+      body.castShadow = true;
+      dormer.add(body);
+
+      // Barrel-arched lead hood rooflet hugging the arched dormer window
+      const hood = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.66, 0.66, 2.42, 16, 1, false, 0, Math.PI),
+        leadRoofMat
+      );
+      hood.rotation.z = Math.PI / 2;
+      hood.rotation.y = Math.PI / 2;
+      hood.position.set(0, 0.58, -0.45);
+      hood.castShadow = true;
+      dormer.add(hood);
+
+      // Small finial knob on dormer roof peak
+      const dFinial = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.42, 8),
+        bronzeFinialMat
+      );
+      dFinial.position.set(0, 1.44, 0.56);
+      dormer.add(dFinial);
+
+      // Arched front dormer window seated cleanly on the front face (z = +0.55)
+      const dWin = createArchedWindow({
+        width: 0.78,
+        height: 1.48,
+        depth: 0.28,
+        litMode: i % 2 === 0 ? 'soft' : 'dark',
+        withMullions: true
+      });
+      dWin.position.set(0, -0.02, 0.55);
+      dormer.add(dWin);
+
+      dormer.position.set(
+        Math.sin(angle) * dormerBaseR,
+        dormerY,
+        Math.cos(angle) * dormerBaseR
+      );
+      dormer.rotation.y = angle;
+      tower.add(dormer);
+    }
+
+    // 9. Sculpted Ottoman/Historic Bronze Finial (Alem: y = 60.85 -> 65.8)
+    const alemPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.56, 0.0),
+      new THREE.Vector2(0.42, 0.35),
+      new THREE.Vector2(0.22, 0.65),
+      new THREE.Vector2(0.48, 1.05),
+      new THREE.Vector2(0.52, 1.28),
+      new THREE.Vector2(0.20, 1.62),
+      new THREE.Vector2(0.14, 1.95),
+      new THREE.Vector2(0.34, 2.28),
+      new THREE.Vector2(0.14, 2.62),
+      new THREE.Vector2(0.10, 3.15),
+      new THREE.Vector2(0.20, 3.42),
+      new THREE.Vector2(0.07, 3.72),
+      new THREE.Vector2(0.025, 4.95),
+      new THREE.Vector2(0.0, 5.05)
+    ];
+    const alemMesh = new THREE.Mesh(
+      new THREE.LatheGeometry(alemPts, 24),
+      bronzeFinialMat
+    );
+    alemMesh.position.y = 60.85;
+    alemMesh.castShadow = true;
+    tower.add(alemMesh);
+
+    // -------------------------------------------------------------------------
+    // Galata Square (Galata Meydanı), Streetlamps, Benches & Cypress Trees
+    // -------------------------------------------------------------------------
+    const plazaGroup = new THREE.Group();
+    scene.add(plazaGroup);
+
+    // Broad cobblestone ground plane
+    const groundGeo = new THREE.CircleGeometry(145, 72);
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: cobbleTex.map,
+      bumpMap: cobbleTex.bumpMap,
+      bumpScale: 0.16,
+      roughness: 0.88,
+      metalness: 0.04
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    plazaGroup.add(ground);
+
+    // Concentric stone paving rings around the tower in the square
+    [13.5, 19.8, 26.5].forEach((rad) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(rad - 0.32, rad + 0.32, 64),
+        carvedStoneMat
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.02;
+      ring.receiveShadow = true;
+      plazaGroup.add(ring);
+    });
+
+    // Vintage Istanbul Cast-Iron Streetlamps around Galata Square
+    const lampCount = 10;
+    const lampPoleGeo = new THREE.CylinderGeometry(0.06, 0.11, 3.9, 8);
+    const lampBaseGeo = new THREE.CylinderGeometry(0.14, 0.24, 0.72, 8);
+    const lampGlassGeo = new THREE.CylinderGeometry(0.22, 0.16, 0.48, 6);
+    const lampCapGeo = new THREE.ConeGeometry(0.30, 0.28, 6);
+
+    for (let i = 0; i < lampCount; i++) {
+      const a = (i / lampCount) * Math.PI * 2 + 0.22;
+      const dist = 16.4;
+      const lx = Math.sin(a) * dist;
+      const lz = Math.cos(a) * dist;
+
+      const lamp = new THREE.Group();
+      lamp.position.set(lx, 0, lz);
+
+      const base = new THREE.Mesh(lampBaseGeo, ironMat);
+      base.position.y = 0.36;
+      base.castShadow = true;
+      lamp.add(base);
+
+      const pole = new THREE.Mesh(lampPoleGeo, ironMat);
+      pole.position.y = 2.3;
+      pole.castShadow = true;
+      lamp.add(pole);
+
+      const glass = new THREE.Mesh(lampGlassGeo, warmWindowGlassMat);
+      glass.position.y = 4.42;
+      lamp.add(glass);
+
+      const cap = new THREE.Mesh(lampCapGeo, ironMat);
+      cap.position.y = 4.78;
+      lamp.add(cap);
+
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xffb860,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      glow.scale.set(2.8, 2.8, 1);
+      glow.position.y = 4.45;
+      lamp.add(glow);
+
+      // Add warm pool lights on every other lamp to keep GPU budget crisp
+      if (i % 2 === 0) {
+        const pt = new THREE.PointLight(0xffa952, 8.5, 16, 1.8);
+        pt.position.set(0, 4.3, 0);
+        lamp.add(pt);
+      }
+
+      plazaGroup.add(lamp);
+    }
+
+    // Wooden & Cast-Iron Plaza Benches
+    const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x6f472d, roughness: 0.8 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.52;
+      const dist = 14.3;
+      const bench = new THREE.Group();
+      bench.position.set(Math.sin(a) * dist, 0, Math.cos(a) * dist);
+      bench.rotation.y = a + Math.PI;
+
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.56), benchWoodMat);
+      seat.position.set(0, 0.48, 0);
+      seat.castShadow = true;
+      seat.receiveShadow = true;
+      bench.add(seat);
+
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.44, 0.08), benchWoodMat);
+      back.position.set(0, 0.78, -0.26);
+      back.rotation.x = -0.15;
+      back.castShadow = true;
+      bench.add(back);
+
+      [-0.85, 0.85].forEach((bx) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.54), ironMat);
+        leg.position.set(bx, 0.24, 0);
+        bench.add(leg);
+      });
+
+      plazaGroup.add(bench);
+    }
+
+    // Mediterranean Cypress (Selvi) & Plane Trees (Çınar)
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.92 });
+    const cypressMat = new THREE.MeshStandardMaterial({ color: 0x2c4230, roughness: 0.86 });
+    const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0x4b5c34, roughness: 0.85 });
+    const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0x6c6533, roughness: 0.85 });
+
+    function addCypress(x, z, h = 9.5) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, h * 0.28, 7), barkMat);
+      trunk.position.y = h * 0.14;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      for (let i = 0; i < 4; i++) {
+        const frac = i / 4;
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(1.15 * (1 - frac * 0.48), h * 0.45, 9),
+          cypressMat
+        );
+        cone.position.y = h * (0.34 + frac * 0.18);
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        g.add(cone);
+      }
+      plazaGroup.add(g);
+    }
+
+    function addPlaneTree(x, z, scale = 1.0) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.38 * scale, 3.6 * scale, 8), barkMat);
+      trunk.position.y = 1.8 * scale;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const offsets = [
+        [0, 4.8, 0, 2.3],
+        [1.4, 4.2, 0.7, 1.75],
+        [-1.3, 4.3, -0.8, 1.85],
+        [0.5, 4.1, -1.4, 1.65],
+        [-0.8, 5.4, 0.9, 1.55]
+      ];
+      offsets.forEach(([ox, oy, oz, rad], idx) => {
+        const puff = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(rad * scale, 1),
+          idx % 2 === 0 ? foliageMat1 : foliageMat2
+        );
+        puff.position.set(ox * scale, oy * scale, oz * scale);
+        puff.scale.y = 0.82;
+        puff.castShadow = true;
+        puff.receiveShadow = true;
+        g.add(puff);
+      });
+      plazaGroup.add(g);
+    }
+
+    // Place trees framing the square nicely
+    addCypress(19.5, 14.5, 10.5);
+    addCypress(21.4, 11.8, 8.6);
+    addCypress(-20.5, 13.5, 11.2);
+    addCypress(-17.8, -17.5, 9.8);
+    addCypress(17.2, -19.2, 10.8);
+
+    addPlaneTree(21.5, -5.2, 1.08);
+    addPlaneTree(-22.0, -4.5, 1.12);
+    addPlaneTree(-9.5, 22.8, 0.96);
+    addPlaneTree(11.2, 21.5, 0.92);
+
+    // -------------------------------------------------------------------------
+    // Surrounding Historic Beyoğlu / Galata Buildings (19th-century Istanbul)
+    // -------------------------------------------------------------------------
+    const cityGroup = new THREE.Group();
+    scene.add(cityGroup);
+
+    const facadeColors = [
+      0xd5b694, // warm Beyoğlu ochre
+      0xc79578, // dusty terracotta
+      0xd9ccb8, // pale Istanbul limestone
+      0xcba88e, // muted apricot plaster
+      0xbda995, // weathered taupe stone
+      0xcf8e70, // warm Venetian rose-terracotta
+      0xd1bf9c  // warm cream
+    ];
+    const roofTileMat = new THREE.MeshStandardMaterial({
+      color: 0x994a36,
+      roughness: 0.86,
+      metalness: 0.04
+    });
+    const darkRoofMat = new THREE.MeshStandardMaterial({
+      color: 0x584642,
+      roughness: 0.88
+    });
+
+    function createHistoricBuilding(w, h, d, colorHex) {
+      const b = new THREE.Group();
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: 0.87,
+        metalness: 0.03
+      });
+
+      // Main mass
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      body.position.y = h / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      b.add(body);
+
+      // Stone cornice at roofline
+      const cornice = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.45, 0.45, d + 0.45),
+        carvedStoneMat
+      );
+      cornice.position.y = h + 0.15;
+      cornice.castShadow = true;
+      b.add(cornice);
+
+      // Pitched terracotta roof
+      const roofH = 1.6 + rand() * 1.4;
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(w, d) * 0.72, roofH, 4),
+        rand() > 0.25 ? roofTileMat : darkRoofMat
+      );
+      roof.position.y = h + 0.35 + roofH / 2;
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+      roof.castShadow = true;
+      b.add(roof);
+
+      // Windows on front & side facades
+      const floors = Math.max(2, Math.floor(h / 3.1));
+      const cols = Math.max(2, Math.floor(w / 2.6));
+      const winGeo = new THREE.PlaneGeometry(1.05, 1.65);
+
+      for (let f = 0; f < floors; f++) {
+        const wy = 2.1 + f * 3.05;
+        if (wy > h - 1.1) break;
+        for (let c = 0; c < cols; c++) {
+          const wx = -w * 0.5 + (c + 0.5) * (w / cols);
+          const isLit = rand() < 0.42;
+          const wMat = isLit ? (rand() < 0.55 ? warmWindowGlassMat : softWarmGlassMat) : darkWindowGlassMat;
+
+          // Front face (+Z)
+          const wf = new THREE.Mesh(winGeo, wMat);
+          wf.position.set(wx, wy, d * 0.5 + 0.03);
+          b.add(wf);
+
+          // Back face (-Z)
+          const wb = new THREE.Mesh(winGeo, rand() < 0.3 ? softWarmGlassMat : darkWindowGlassMat);
+          wb.position.set(wx, wy, -d * 0.5 - 0.03);
+          wb.rotation.y = Math.PI;
+          b.add(wb);
+        }
+      }
+
+      // Traditional Istanbul cumba (protruding bay window) on some buildings
+      if (rand() < 0.55 && h > 9.5) {
+        const cumbaW = w * 0.44;
+        const cumbaH = h * 0.46;
+        const cumbaY = h * 0.58;
+        const cumba = new THREE.Mesh(
+          new THREE.BoxGeometry(cumbaW, cumbaH, 1.05),
+          wallMat
+        );
+        cumba.position.set(0, cumbaY, d * 0.5 + 0.48);
+        cumba.castShadow = true;
+        b.add(cumba);
+
+        const cwMat = rand() < 0.55 ? warmWindowGlassMat : darkWindowGlassMat;
+        [-cumbaW * 0.22, cumbaW * 0.22].forEach((cx) => {
+          const cw = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.45), cwMat);
+          cw.position.set(cx, cumbaY + 0.15, d * 0.5 + 1.03);
+          b.add(cw);
+        });
+      }
+
+      return b;
+    }
+
+    // Inner ring of Galata buildings framing the plaza (with charming street openings)
+    const innerRingCount = 16;
+    const streetGaps = new Set([0, 4, 9, 13]); // radiating narrow Galata streets
+    for (let i = 0; i < innerRingCount; i++) {
+      if (streetGaps.has(i)) continue;
+      const angle = (i / innerRingCount) * Math.PI * 2 + 0.08;
+      const radius = 31 + rand() * 5.5;
+      const w = 7.5 + rand() * 5.2;
+      const d = 7.0 + rand() * 4.5;
+      const h = 10.5 + rand() * 6.8; // Stays well below Galata Tower's 65m
+      const col = facadeColors[Math.floor(rand() * facadeColors.length)];
+
+      const bld = createHistoricBuilding(w, h, d, col);
+      bld.position.set(Math.sin(angle) * radius, 0, Math.cos(angle) * radius);
+      bld.rotation.y = angle + Math.PI + (rand() - 0.5) * 0.16;
+      cityGroup.add(bld);
+    }
+
+    // Outer ring of Galata / Karaköy / Beyoğlu neighborhood rooftops
+    const outerRingCount = 34;
+    for (let i = 0; i < outerRingCount; i++) {
+      const angle = (i / outerRingCount) * Math.PI * 2 + rand() * 0.1;
+      const radius = 48 + rand() * 28;
+      const w = 8.5 + rand() * 7.0;
+      const d = 8.0 + rand() * 6.5;
+      const h = 8.5 + rand() * 10.5;
+      const col = facadeColors[Math.floor(rand() * facadeColors.length)];
+
+      const bld = createHistoricBuilding(w, h, d, col);
+      bld.position.set(Math.sin(angle) * radius, -0.5, Math.cos(angle) * radius);
+      bld.rotation.y = angle + Math.PI + (rand() - 0.5) * 0.45;
+      cityGroup.add(bld);
+    }
+
+    // -------------------------------------------------------------------------
+    // Distant Istanbul Golden Horn & Historic Peninsula Silhouette in the Haze
+    // -------------------------------------------------------------------------
+    const silhouetteMat = new THREE.MeshStandardMaterial({
+      color: 0x5c4352,
+      roughness: 0.95,
+      metalness: 0.0
+    });
+
+    // Subtle distant shimmering Golden Horn / Bosphorus water plane on the sunset horizon
+    const waterPlane = new THREE.Mesh(
+      new THREE.RingGeometry(125, 340, 64),
+      new THREE.MeshStandardMaterial({
+        color: 0x6a5564,
+        roughness: 0.24,
+        metalness: 0.72
+      })
+    );
+    waterPlane.rotation.x = -Math.PI / 2;
+    waterPlane.position.y = -2.2;
+    scene.add(waterPlane);
+
+    // Distant rolling Istanbul hill silhouette + faint iconic Ottoman mosque dome & minarets
+    const skylineGroup = new THREE.Group();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const dist = 185 + rand() * 45;
+      const hillW = 35 + rand() * 35;
+      const hillH = 8 + rand() * 14;
+      const hill = new THREE.Mesh(
+        new THREE.ConeGeometry(hillW, hillH, 7),
+        silhouetteMat
+      );
+      hill.position.set(Math.sin(a) * dist, hillH * 0.35 - 3, Math.cos(a) * dist);
+      skylineGroup.add(hill);
+    }
+
+    // Subtle iconic Istanbul mosque silhouette (dome + 4 slender minarets) toward the golden sunset
+    const mosqueAngle = Math.atan2(sunDirection.x, sunDirection.z) + 0.22;
+    const mosqueDist = 205;
+    const mosque = new THREE.Group();
+    mosque.position.set(Math.sin(mosqueAngle) * mosqueDist, 2, Math.cos(mosqueAngle) * mosqueDist);
+    mosque.rotation.y = mosqueAngle;
+
+    const mBase = new THREE.Mesh(new THREE.BoxGeometry(24, 11, 20), silhouetteMat);
+    mBase.position.y = 5.5;
+    mosque.add(mBase);
+
+    const mDome = new THREE.Mesh(
+      new THREE.SphereGeometry(9.5, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      silhouetteMat
+    );
+    mDome.position.y = 10.5;
+    mosque.add(mDome);
+
+    [[-12.5, -9], [12.5, -9], [-12.5, 9], [12.5, 9]].forEach(([mx, mz]) => {
+      const minaret = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 28, 8), silhouetteMat);
+      minaret.position.set(mx, 14, mz);
+      mosque.add(minaret);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.55, 5.2, 8), silhouetteMat);
+      spire.position.set(mx, 30.6, mz);
+      mosque.add(spire);
+    });
+    skylineGroup.add(mosque);
+    scene.add(skylineGroup);
+
+    // -------------------------------------------------------------------------
+    // Gliding Istanbul Seagulls (Martılar) Circling Galata Tower
+    // -------------------------------------------------------------------------
+    const birds = [];
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0xf7eee3,
+      roughness: 0.7,
+      side: THREE.DoubleSide
+    });
+    const wingTipMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4048,
+      roughness: 0.7,
+      side: THREE.DoubleSide
+    });
+
+    function createSeagull() {
+      const bird = new THREE.Group();
+
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.65, 6), wingMat);
+      body.rotation.x = Math.PI / 2;
+      bird.add(body);
+
+      const leftPivot = new THREE.Group();
+      const rightPivot = new THREE.Group();
+
+      const innerWingGeo = new THREE.BoxGeometry(0.62, 0.03, 0.24);
+      const outerWingGeo = new THREE.BoxGeometry(0.42, 0.025, 0.16);
+
+      const lw1 = new THREE.Mesh(innerWingGeo, wingMat);
+      lw1.position.x = -0.31;
+      const lw2 = new THREE.Mesh(outerWingGeo, wingTipMat);
+      lw2.position.set(-0.78, -0.02, -0.04);
+      lw2.rotation.z = 0.12;
+      leftPivot.add(lw1, lw2);
+
+      const rw1 = new THREE.Mesh(innerWingGeo, wingMat);
+      rw1.position.x = 0.31;
+      const rw2 = new THREE.Mesh(outerWingGeo, wingTipMat);
+      rw2.position.set(0.78, -0.02, -0.04);
+      rw2.rotation.z = -0.12;
+      rightPivot.add(rw1, rw2);
+
+      bird.add(leftPivot, rightPivot);
+      scene.add(bird);
+
+      return {
+        mesh: bird,
+        leftWing: leftPivot,
+        rightWing: rightPivot,
+        radius: 15 + rand() * 20,
+        height: 43 + rand() * 24,
+        speed: (0.14 + rand() * 0.12) * (rand() > 0.2 ? 1 : -1),
+        phase: rand() * Math.PI * 2,
+        flapSpeed: 3.4 + rand() * 2.2,
+        bobAmp: 0.8 + rand() * 1.4
+      };
+    }
+
+    for (let i = 0; i < 11; i++) {
+      birds.push(createSeagull());
+    }
+
+    // -------------------------------------------------------------------------
+    // Floating Golden Afternoon Dust Motes (Atmospheric Sparkle)
+    // -------------------------------------------------------------------------
+    const moteCount = 160;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      const a = rand() * Math.PI * 2;
+      const rad = 11 + rand() * 44;
+      motePos[i * 3] = Math.sin(a) * rad;
+      motePos[i * 3 + 1] = 3 + rand() * 58;
+      motePos[i * 3 + 2] = Math.cos(a) * rad;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      map: glowTex,
+      color: 0xffd59e,
+      size: 0.75,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const motes = new THREE.Points(moteGeo, moteMat);
+    scene.add(motes);
+
+    // -------------------------------------------------------------------------
+    // Smooth Camera Presets & Minimal HUD Controls
+    // -------------------------------------------------------------------------
+    let camTransition = null;
+
+    const presets = {
+      overview: { pos: new THREE.Vector3(56, 30, 62), target: new THREE.Vector3(0, 31, 0) },
+      balcony:  { pos: new THREE.Vector3(24, 46, 26), target: new THREE.Vector3(0, 44.5, 0) },
+      plaza:    { pos: new THREE.Vector3(19, 5.2, 26), target: new THREE.Vector3(0, 29, 0) }
+    };
+
+    const btnOverview = document.getElementById('btn-overview');
+    const btnBalcony = document.getElementById('btn-balcony');
+    const btnPlaza = document.getElementById('btn-plaza');
+    const btnOrbit = document.getElementById('btn-orbit');
+    const viewButtons = [btnOverview, btnBalcony, btnPlaza];
+
+    function setPreset(name, activeBtn) {
+      const p = presets[name];
+      camTransition = {
+        startPos: camera.position.clone(),
+        endPos: p.pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: p.target.clone(),
+        t: 0
+      };
+      viewButtons.forEach((b) => b.classList.remove('active'));
+      activeBtn.classList.add('active');
+    }
+
+    btnOverview.addEventListener('click', () => setPreset('overview', btnOverview));
+    btnBalcony.addEventListener('click', () => setPreset('balcony', btnBalcony));
+    btnPlaza.addEventListener('click', () => setPreset('plaza', btnPlaza));
+
+    btnOrbit.addEventListener('click', () => {
+      controls.autoRotate = !controls.autoRotate;
+      btnOrbit.classList.toggle('active', controls.autoRotate);
+      btnOrbit.textContent = controls.autoRotate ? 'Dönüş: Açık' : 'Dönüş: Duraklatıldı';
+    });
+
+    // Cancel camera preset transition if user interacts manually
+    controls.addEventListener('start', () => {
+      camTransition = null;
+    });
+
+    // -------------------------------------------------------------------------
+    // Animation Loop
+    // -------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth preset interpolation
+      if (camTransition) {
+        camTransition.t = Math.min(1, camTransition.t + dt * 0.85);
+        const ease = 1 - Math.pow(1 - camTransition.t, 3);
+        camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+        controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
+        if (camTransition.t >= 1) camTransition = null;
+      }
+
+      // Animate gliding seagulls around the tower
+      for (let i = 0; i < birds.length; i++) {
+        const b = birds[i];
+        const a = b.phase + elapsed * b.speed;
+        const x = Math.cos(a) * b.radius;
+        const z = Math.sin(a) * b.radius;
+        const y = b.height + Math.sin(elapsed * 0.7 + b.phase) * b.bobAmp;
+
+        b.mesh.position.set(x, y, z);
+
+        // Heading tangent to orbit
+        const dirSign = b.speed >= 0 ? 1 : -1;
+        const tx = -Math.sin(a) * dirSign;
+        const tz = Math.cos(a) * dirSign;
+        b.mesh.rotation.y = Math.atan2(tx, tz);
+        // Gentle banking tilt into the turn
+        b.mesh.rotation.z = -0.18 * dirSign;
+
+        // Alternating soaring & gentle wing flaps
+        const flapCycle = Math.sin(elapsed * b.flapSpeed + b.phase);
+        const soarFactor = 0.55 + 0.45 * Math.sin(elapsed * 0.55 + b.phase * 2.0);
+        const wingAngle = flapCycle * 0.42 * soarFactor + 0.08;
+        b.leftWing.rotation.z = -wingAngle;
+        b.rightWing.rotation.z = wingAngle;
+      }
+
+      // Gentle drift for golden dust motes
+      motes.rotation.y = elapsed * 0.014;
+      motes.position.y = Math.sin(elapsed * 0.35) * 0.6;
+
+      // Subtle warm glow breathing on interior windows
+      warmWindowGlassMat.emissiveIntensity = 1.38 + Math.sin(elapsed * 1.1) * 0.08;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // -------------------------------------------------------------------------
+    // Responsive Resize Handling
+    // -------------------------------------------------------------------------
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

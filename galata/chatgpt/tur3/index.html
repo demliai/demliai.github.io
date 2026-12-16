@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2c2636" />
+  <title>Galata Kulesi — İstanbul, Gece ve Boğaz</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #07101f; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: fixed; inset: 0; pointer-events: none; color: #e9edf7;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: clamp(20px, 4vw, 48px);
+      background: linear-gradient(115deg, rgba(3,8,19,.55), transparent 48%), linear-gradient(0deg, rgba(3,8,19,.35), transparent 24%);
+    }
+    .eyebrow { font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: rgba(197,213,239,.78); margin-bottom: 10px; }
+    h1 { margin: 0; font-weight: 500; letter-spacing: -.055em; line-height: .96; font-size: clamp(34px, 5vw, 64px); text-shadow: 0 3px 24px rgba(31,19,28,.28); }
+    .sub { margin-top: 13px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: rgba(202,216,239,.82); }
+    .bottom { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
+    .note { font-size: 11px; line-height: 1.7; color: rgba(202,216,239,.72); letter-spacing: .04em; }
+    .controls { text-align: right; font-size: 10px; line-height: 1.8; color: rgba(202,216,239,.62); letter-spacing: .1em; text-transform: uppercase; }
+    .rule { width: 42px; height: 1px; background: rgba(218,174,116,.78); margin: 0 0 13px; }
+    @media (max-width: 600px) { .bottom { align-items: start; flex-direction: column; } .controls { text-align: left; } }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #07101f; color: #f5ddc4; letter-spacing: .2em; text-transform: uppercase; font-size: 11px; z-index: 5; transition: opacity .8s ease; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    .vignette { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 190px rgba(0,4,15,.52); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="loading">İstanbul gecesi hazırlanıyor…</div>
+  <div class="hud">
+    <div>
+      <div class="eyebrow">İstanbul · Beyoğlu</div>
+      <h1>Galata<br/>Kulesi</h1>
+      <div class="sub">Boğaz üzerinde bir İstanbul gecesi</div>
+    </div>
+    <div class="bottom">
+      <div class="note"><div class="rule"></div>BOĞAZ GECESİ &nbsp;·&nbsp; 3B ATMOSFER<br/>Kamerayı sürükleyerek keşfet</div>
+      <div class="controls">SÜRÜKLE &nbsp; Döndür<br/>SCROLL &nbsp; Yaklaş / uzaklaş</div>
+    </div>
+  </div>
+  <div class="vignette"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x101a2d, 0.00145);
+
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 700);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    // Deep blue night ambience, a cool moon key light, and a restrained skyline fill.
+    const hemi = new THREE.HemisphereLight(0x8298bd, 0x171b29, 0.52);
+    scene.add(hemi);
+    const moonLight = new THREE.DirectionalLight(0x9eb9e8, 1.05);
+    moonLight.position.set(-78, 105, -135);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(2048, 2048);
+    moonLight.shadow.camera.left = -110; moonLight.shadow.camera.right = 110;
+    moonLight.shadow.camera.top = 110; moonLight.shadow.camera.bottom = -110;
+    moonLight.shadow.bias = -0.00025;
+    moonLight.shadow.normalBias = 0.025;
+    scene.add(moonLight);
+    const blueFill = new THREE.DirectionalLight(0x5879b0, 0.42);
+    blueFill.position.set(70, 38, 95); scene.add(blueFill);
+
+    // A navy-to-indigo night sky with a moon and fine stars.
+    const skyGeo = new THREE.SphereGeometry(500, 40, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: { topColor: { value: new THREE.Color(0x050a18) }, midColor: { value: new THREE.Color(0x101d37) }, lowColor: { value: new THREE.Color(0x273a55) } },
+      vertexShader: `varying vec3 vWorld; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vWorld=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+      fragmentShader: `uniform vec3 topColor; uniform vec3 midColor; uniform vec3 lowColor; varying vec3 vWorld; void main(){ float h=normalize(vWorld).y; vec3 c=mix(lowColor,midColor,smoothstep(-0.16,0.12,h)); c=mix(c,topColor,smoothstep(0.12,0.62,h)); gl_FragColor=vec4(c,1.0); }`
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(4.4, 28, 20), new THREE.MeshBasicMaterial({ color: 0xe2e9f6 }));
+    moon.position.set(-132, 95, -205); scene.add(moon);
+    const moonHalo = new THREE.Mesh(new THREE.SphereGeometry(8.8, 28, 20), new THREE.MeshBasicMaterial({ color: 0x9cb9e6, transparent: true, opacity: 0.10 }));
+    moonHalo.position.copy(moon.position); scene.add(moonHalo);
+    const starPositions=[];
+    let starSeed=481; const starRand=()=>{ starSeed=(starSeed*1664525+1013904223)>>>0; return starSeed/4294967296; };
+    for(let i=0;i<520;i++){ const a=starRand()*Math.PI*2, y=0.12+starRand()*0.86, r=430+starRand()*35, h=Math.sqrt(1-y*y); starPositions.push(Math.cos(a)*h*r,y*r,Math.sin(a)*h*r); }
+    const starGeo=new THREE.BufferGeometry(); starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+    const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xd9e5ff,size:0.9,transparent:true,opacity:0.72,sizeAttenuation:false})); scene.add(stars);
+
+    const mat = (color, roughness=0.88, metalness=0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+    // A hand-made repeating limestone/ashlar texture gives the cylindrical wall
+    // the irregular, warm grey-brown masonry visible on the real monument.
+    function makeMasonryTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024; canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#776c60'; ctx.fillRect(0,0,1024,1024);
+      let seed = 27;
+      const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const palette = ['#9c8e7d','#a99a88','#8c8072','#b2a18e','#958676','#82776a','#b9a894','#a09281'];
+      const rowH = 39;
+      for (let row=0; row<27; row++) {
+        let x = row % 2 ? -65 : -8;
+        const y = row*rowH;
+        while (x < 1080) {
+          const w = 58 + rand()*82;
+          const h = rowH - 3 + rand()*3;
+          const c = palette[Math.floor(rand()*palette.length)];
+          ctx.fillStyle = '#655b52'; ctx.fillRect(x,y,w,h+2);
+          ctx.fillStyle = c; ctx.fillRect(x+1,y+1,w-2,h-1);
+          ctx.fillStyle = 'rgba(235,218,194,.12)'; ctx.fillRect(x+3,y+2,w-6,1);
+          // Fine stone grain and occasional darker mineral flecks.
+          for (let n=0;n<9;n++) {
+            const px=x+4+rand()*(w-8), py=y+4+rand()*(h-7);
+            ctx.fillStyle = rand()>.52 ? 'rgba(45,38,32,.12)' : 'rgba(245,226,199,.11)';
+            ctx.fillRect(px,py,1+rand()*5,1);
+          }
+          x += w+2;
+        }
+      }
+      for (let i=0;i<5200;i++) {
+        ctx.fillStyle = rand()>.5 ? 'rgba(40,34,29,.08)' : 'rgba(255,238,216,.07)';
+        ctx.fillRect(rand()*1024,rand()*1024,1+rand()*2,1+rand()*2);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2.2,1.15); tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    }
+    const masonryTexture = makeMasonryTexture();
+    const stoneSurface = new THREE.MeshStandardMaterial({ map:masonryTexture, bumpMap:masonryTexture, bumpScale:0.14, color:0xb9b6b5, roughness:0.96 });
+    const stone = [stoneSurface, mat(0xc0ae98), mat(0x9d8b79), mat(0xd1bea6)];
+    const darkStone = mat(0x76685d);
+    const roofMat = mat(0x45484b, 0.8, 0.16);
+    const windowMat = new THREE.MeshStandardMaterial({ color: 0x282a32, roughness: 0.42, metalness: 0.06, emissive: 0xff9a43, emissiveIntensity: 0.72 });
+    const trimMat = mat(0xc9b69d);
+    const ironMat = mat(0x302f30, 0.56, 0.62);
+    const goldMat = mat(0xb88b43,0.34,0.72);
+    const groundMat = mat(0x202532, 0.98);
+
+    // Ground and broad circular stone forecourt.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), groundMat);
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.22; ground.receiveShadow = true; scene.add(ground);
+    const plaza = new THREE.Mesh(new THREE.CircleGeometry(19, 96), mat(0x444550, 0.98));
+    plaza.rotation.x = -Math.PI/2; plaza.position.y = -0.08; plaza.receiveShadow = true; scene.add(plaza);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(17.2, 17.48, 96), mat(0x77727a));
+    ring.rotation.x = -Math.PI/2; ring.position.y = 0.015; scene.add(ring);
+
+    // Plaza paving stones, laid as subtle radial rows.
+    const paverGeo = new THREE.BoxGeometry(1.45, 0.12, 0.72);
+    const paverMats = [mat(0x343540), mat(0x292d39), mat(0x45434a), mat(0x35333c)];
+    for (let row = 0; row < 14; row++) {
+      const radius = 4.2 + row * 0.92;
+      const count = Math.max(18, Math.floor(radius * 2.6));
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + (row % 2) * 0.035;
+        const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
+        const block = new THREE.Mesh(paverGeo, paverMats[(i + row * 3) % paverMats.length]);
+        block.position.set(x, 0.005 + Math.random()*0.008, z);
+        block.rotation.y = a + Math.PI/2;
+        block.scale.set(0.82 + Math.random()*0.35, 1, 0.88 + Math.random()*0.2);
+        block.receiveShadow = true; block.castShadow = true; scene.add(block);
+      }
+    }
+
+    // Utility helpers for architectural details.
+    function addBox(parent, w, h, d, material, x, y, z, rz=0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+      m.position.set(x,y,z); m.rotation.y = rz; m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+    }
+    function archShape(w, h) {
+      const s = new THREE.Shape();
+      const r = w/2;
+      s.moveTo(-r, 0); s.lineTo(-r, h-r);
+      s.absarc(0, h-r, r, Math.PI, 0, true);
+      s.lineTo(r, 0); s.closePath();
+      return s;
+    }
+    function placeArch(parent, angle, radius, y, w, h, material, depth=0.12) {
+      const geo = new THREE.ExtrudeGeometry(archShape(w,h), { depth, bevelEnabled: false, curveSegments: 8 });
+      const m = new THREE.Mesh(geo, material);
+      m.position.set(Math.sin(angle)*radius, y, Math.cos(angle)*radius);
+      m.rotation.y = angle;
+      m.castShadow = true; parent.add(m); return m;
+    }
+
+    // GALATA TOWER — proportions and silhouette informed by the present-day monument.
+    // Overall height is modelled at 62.59 scene units, matching the published height.
+    const tower = new THREE.Group(); scene.add(tower);
+
+    // Heavy stepped stone foot and tall, subtly tapering cylindrical masonry shaft.
+    const plinth0 = new THREE.Mesh(new THREE.CylinderGeometry(8.78,9.18,0.72,96), darkStone);
+    plinth0.position.y=0.36; plinth0.castShadow=true; plinth0.receiveShadow=true; tower.add(plinth0);
+    const plinth1 = new THREE.Mesh(new THREE.CylinderGeometry(8.68,8.82,0.58,96), stone[1]);
+    plinth1.position.y=0.96; plinth1.castShadow=true; plinth1.receiveShadow=true; tower.add(plinth1);
+    const plinthLip = new THREE.Mesh(new THREE.CylinderGeometry(8.83,8.73,0.22,96), trimMat);
+    plinthLip.position.y=1.35; plinthLip.castShadow=true; tower.add(plinthLip);
+
+    const shaftHeight=41.45;
+    const shaftBottom=8.72, shaftTop=8.03;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(shaftTop,shaftBottom,shaftHeight,96,8), stoneSurface);
+    shaft.position.y=22.12; shaft.castShadow=true; shaft.receiveShadow=true; tower.add(shaft);
+
+    // Restrained projecting string courses; no exaggerated vertical pilasters.
+    for (const [yy,rr] of [[2.0,8.69],[7.8,8.59],[13.8,8.49],[20.0,8.39],[26.2,8.29],[32.4,8.19],[38.5,8.09],[43.05,8.02]]) {
+      const course = new THREE.Mesh(new THREE.TorusGeometry(rr,0.075,7,96),darkStone);
+      course.rotation.x=Math.PI/2; course.position.y=yy; course.castShadow=true; tower.add(course);
+    }
+
+    // Small, deeply set arched windows scattered in measured horizontal bands.
+    const shaftWindowRows=[
+      {y:6.1,n:8,offset:0.02},{y:12.1,n:7,offset:0.22},{y:18.5,n:8,offset:0.04},
+      {y:24.8,n:7,offset:0.24},{y:31.2,n:8,offset:0.02},{y:37.4,n:7,offset:0.20}
+    ];
+    for (const row of shaftWindowRows) {
+      for (let i=0;i<row.n;i++) {
+        const a=(i/row.n)*Math.PI*2+row.offset;
+        const r=shaftBottom-(row.y-1.4)/shaftHeight*(shaftBottom-shaftTop)+0.045;
+        placeArch(tower,a,r,row.y,0.98,1.72,stone[2],0.07);
+        placeArch(tower,a,r+0.085,row.y+0.10,0.61,1.43,windowMat,0.035);
+        const sill=new THREE.Mesh(new THREE.BoxGeometry(0.98,0.12,0.19),trimMat);
+        sill.position.set(Math.sin(a)*(r+0.13),row.y-0.015,Math.cos(a)*(r+0.13));
+        sill.rotation.y=a; tower.add(sill);
+      }
+    }
+
+    // Entrance on the street-facing side, with its raised threshold and paired steps.
+    const entranceAngle=0.78;
+    placeArch(tower,entranceAngle,8.69,0.55,2.65,4.05,trimMat,0.12);
+    placeArch(tower,entranceAngle,8.83,0.68,1.92,3.62,darkStone,0.08);
+    placeArch(tower,entranceAngle,8.93,0.78,1.48,3.35,windowMat,0.035);
+    const entranceGroup=new THREE.Group(); entranceGroup.rotation.y=entranceAngle; tower.add(entranceGroup);
+    for(let i=0;i<4;i++) {
+      const step=new THREE.Mesh(new THREE.BoxGeometry(3.15,0.22,0.78),stone[1]);
+      step.position.set(0,0.11+i*0.20,10.05-i*0.72); step.castShadow=true; step.receiveShadow=true; entranceGroup.add(step);
+    }
+    const doorLintel=new THREE.Mesh(new THREE.BoxGeometry(2.15,0.16,0.22),trimMat);
+    doorLintel.position.set(0,3.88,8.89); entranceGroup.add(doorLintel);
+
+    // Broad moulded shoulder below the upper arcade.
+    const shoulder0=new THREE.Mesh(new THREE.CylinderGeometry(8.22,8.03,0.42,96),darkStone);
+    shoulder0.position.y=43.15; shoulder0.castShadow=true; tower.add(shoulder0);
+    const shoulder1=new THREE.Mesh(new THREE.CylinderGeometry(7.86,8.18,0.5,96),stone[1]);
+    shoulder1.position.y=43.58; shoulder1.castShadow=true; shoulder1.receiveShadow=true; tower.add(shoulder1);
+    const shoulderLip=new THREE.Mesh(new THREE.CylinderGeometry(7.98,7.78,0.2,96),trimMat);
+    shoulderLip.position.y=43.91; tower.add(shoulderLip);
+
+    // The upper storey is the tower's defining feature: a ring of 14 deep,
+    // round-headed brick arches beneath a projecting observation terrace.
+    const arcadeHeight=8.0;
+    const arcade=new THREE.Mesh(new THREE.CylinderGeometry(6.85,6.85,arcadeHeight,96,2),stoneSurface);
+    arcade.position.y=47.95; arcade.castShadow=true; arcade.receiveShadow=true; tower.add(arcade);
+    const arcadeBase=new THREE.Mesh(new THREE.CylinderGeometry(7.02,7.02,0.38,96),darkStone);
+    arcadeBase.position.y=44.12; arcadeBase.castShadow=true; tower.add(arcadeBase);
+    for(let i=0;i<14;i++) {
+      const a=i*Math.PI*2/14;
+      // Deep brick-coloured arch reveal, pale stone surround and dark inner recess.
+      placeArch(tower,a,6.90,44.55,2.18,6.48,mat(0x947d6a),0.10);
+      placeArch(tower,a,7.03,44.72,1.68,6.12,windowMat,0.06);
+      const jambL=new THREE.Mesh(new THREE.BoxGeometry(0.18,5.35,0.15),trimMat);
+      const jambR=jambL.clone();
+      for(const [j,xSign] of [[jambL,-1],[jambR,1]]) {
+        j.position.set(Math.sin(a)*(7.08)+Math.cos(a)*xSign*0.89,47.35,Math.cos(a)*(7.08)-Math.sin(a)*xSign*0.89);
+        j.rotation.y=a; tower.add(j);
+      }
+      const keystone=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.48,0.2),stone[3]);
+      keystone.position.set(Math.sin(a)*7.08,50.75,Math.cos(a)*7.08); keystone.rotation.y=a; tower.add(keystone);
+    }
+
+    // Projecting circular gallery deck, carved stone fascia and delicate iron guardrail.
+    const galleryUnderside=new THREE.Mesh(new THREE.CylinderGeometry(6.95,7.28,0.34,96),darkStone);
+    galleryUnderside.position.y=51.98; galleryUnderside.castShadow=true; tower.add(galleryUnderside);
+    const gallery=new THREE.Mesh(new THREE.CylinderGeometry(7.48,7.13,0.62,96),stone[1]);
+    gallery.position.y=52.43; gallery.castShadow=true; gallery.receiveShadow=true; tower.add(gallery);
+    const galleryLip=new THREE.Mesh(new THREE.CylinderGeometry(7.58,7.45,0.2,96),trimMat);
+    galleryLip.position.y=52.84; galleryLip.castShadow=true; tower.add(galleryLip);
+    const railRadius=7.35;
+    for(const yy of [53.00,54.02]) {
+      const rail=new THREE.Mesh(new THREE.TorusGeometry(railRadius,0.055,8,128),ironMat);
+      rail.rotation.x=Math.PI/2; rail.position.y=yy; rail.castShadow=true; tower.add(rail);
+    }
+    for(let i=0;i<88;i++) {
+      const a=i*Math.PI*2/88;
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.05,1.02,8),ironMat);
+      post.position.set(Math.sin(a)*railRadius,53.51,Math.cos(a)*railRadius); post.castShadow=true; tower.add(post);
+    }
+
+    // Lead-clad conical roof with radial standing seams, four understated roof lights,
+    // and a small gilded finial. Its tip and finial finish at about 62.59 m.
+    const roofBaseY=53.0, roofHeight=8.55, roofRadius=7.18;
+    const roofEave=new THREE.Mesh(new THREE.CylinderGeometry(7.22,7.42,0.18,96),ironMat);
+    roofEave.position.y=53.02; tower.add(roofEave);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(roofRadius,roofHeight,96,1),roofMat);
+    roof.position.y=roofBaseY+roofHeight/2; roof.castShadow=true; roof.receiveShadow=true; tower.add(roof);
+    const roofTipY=roofBaseY+roofHeight;
+    for(let i=0;i<32;i++) {
+      const a=i*Math.PI*2/32;
+      const start=new THREE.Vector3(Math.sin(a)*7.12,53.12,Math.cos(a)*7.12);
+      const finish=new THREE.Vector3(0,roofTipY-0.06,0);
+      const direction=new THREE.Vector3().subVectors(finish,start);
+      const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.055,direction.length(),6),mat(0x66676a,0.7,0.28));
+      rib.position.copy(start).add(finish).multiplyScalar(0.5);
+      rib.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize()); tower.add(rib);
+    }
+    for(let j=1;j<=3;j++) {
+      const yy=roofBaseY+j*2.05;
+      const rr=roofRadius*(1-(yy-roofBaseY)/roofHeight);
+      const seam=new THREE.Mesh(new THREE.TorusGeometry(rr,0.035,5,96),ironMat);
+      seam.rotation.x=Math.PI/2; seam.position.y=yy; tower.add(seam);
+    }
+    // Four small roof openings, each with a dark pane and a low raised metal surround.
+    for(let i=0;i<4;i++) {
+      const a=i*Math.PI/2+Math.PI/4;
+      const y=56.1, r=roofRadius*(1-(y-roofBaseY)/roofHeight)+0.09;
+      const dormer=new THREE.Mesh(new THREE.BoxGeometry(0.76,1.08,0.22),ironMat);
+      dormer.position.set(Math.sin(a)*r,y,Math.cos(a)*r); dormer.rotation.y=a; dormer.castShadow=true; tower.add(dormer);
+      const pane=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.76,0.08),windowMat);
+      pane.position.set(Math.sin(a)*(r+0.13),y,Math.cos(a)*(r+0.13)); pane.rotation.y=a; tower.add(pane);
+    }
+    const finialBase=new THREE.Mesh(new THREE.CylinderGeometry(0.20,0.34,0.26,16),goldMat);
+    finialBase.position.y=61.68; tower.add(finialBase);
+    const finialStem=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.13,0.68,16),goldMat);
+    finialStem.position.y=62.12; tower.add(finialStem);
+    const finialBall=new THREE.Mesh(new THREE.SphereGeometry(0.16,16,12),goldMat);
+    finialBall.position.y=62.43; tower.add(finialBall);
+
+    // A ring of warm-lit street lanterns around the square.
+    function makeLamp(x,z) {
+      const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.16,4.1,10),ironMat); pole.position.y=2.05; pole.castShadow=true; g.add(pole);
+      const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.08,1.05,8),ironMat); arm.rotation.z=Math.PI/2; arm.position.set(0.45,3.72,0); g.add(arm);
+      const cap=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.45,4),ironMat); cap.position.set(0.88,3.65,0); cap.rotation.y=Math.PI/4; g.add(cap);
+      const glass=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.72,0.48),new THREE.MeshStandardMaterial({color:0xffd09a,emissive:0xffb45f,emissiveIntensity:2.1,transparent:true,opacity:.86})); glass.position.set(0.88,3.18,0); g.add(glass);
+      const glow=new THREE.PointLight(0xffb879,2.2,16,2); glow.position.set(0.88,3.15,0); g.add(glow);
+    }
+    for (let i=0;i<12;i++) { const a=i*Math.PI/6; makeLamp(Math.cos(a)*20,Math.sin(a)*20); }
+
+    // Old Galata neighbourhood: varied plaster-and-stone façades beyond the plaza.
+    const facadeMats=[mat(0x494451),mat(0x57505b),mat(0x3c3d4b),mat(0x61545a),mat(0x41404a),mat(0x514b52)];
+    const roofMats=[mat(0x202633),mat(0x292834),mat(0x30313c)];
+    function makeBuilding(x,z,w,d,h,rotation=0,seed=0) {
+      const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotation; scene.add(g);
+      const fm=facadeMats[seed%facadeMats.length];
+      const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),fm); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; g.add(body);
+      // Shallow corner pilasters and floor bands.
+      for (const xx of [-w/2+0.18,w/2-0.18]) {
+        const p=new THREE.Mesh(new THREE.BoxGeometry(0.22,h,0.22),trimMat); p.position.set(xx,h/2,d/2+0.04); p.castShadow=true; g.add(p);
+      }
+      for (let floor=1;floor<Math.max(2,Math.floor(h/3.5));floor++) {
+        const band=new THREE.Mesh(new THREE.BoxGeometry(w+0.12,0.13,d+0.12),trimMat); band.position.y=floor*(h/Math.max(2,Math.floor(h/3.5))); band.castShadow=true; g.add(band);
+      }
+      const floors=Math.max(2,Math.floor(h/3.15));
+      const cols=Math.max(2,Math.floor(w/2.25));
+      for(let fy=0;fy<floors;fy++) for(let cx=0;cx<cols;cx++) {
+        const xx=-w/2+(cx+0.5)*w/cols;
+        const yy=1.15+fy*((h-2.1)/floors);
+        const ww=Math.min(0.82,w/cols*0.5), wh=1.32;
+        const lit = ((seed*13 + fy*7 + cx*5) % 9) < 4;
+        const paneMat = lit ? windowMat : new THREE.MeshStandardMaterial({color:0x101a2a,roughness:0.55,metalness:0.08,emissive:0x17253c,emissiveIntensity:0.12});
+        const win=new THREE.Mesh(new THREE.BoxGeometry(ww,wh,0.13),paneMat);
+        win.position.set(xx,yy,d/2+0.075); win.castShadow=true; g.add(win);
+        const frame=new THREE.Mesh(new THREE.BoxGeometry(ww+0.18,wh+0.18,0.11),trimMat);
+        frame.position.set(xx,yy,d/2+0.005); g.add(frame);
+        // Bring the dark pane back to the front of its stone surround.
+        win.position.z=d/2+0.14;
+        const bar=new THREE.Mesh(new THREE.BoxGeometry(ww+0.08,0.07,0.08),trimMat); bar.position.set(xx,yy-0.12,d/2+0.2); g.add(bar);
+      }
+      // A simple pitched roof and chimney blocks.
+      const roofMesh=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.76,Math.min(2.6,h*0.22),4),roofMats[seed%roofMats.length]);
+      roofMesh.position.y=h+0.75; roofMesh.rotation.y=Math.PI/4; roofMesh.scale.set(1,1,d/Math.max(w,d)); roofMesh.castShadow=true; g.add(roofMesh);
+      const chim=new THREE.Mesh(new THREE.BoxGeometry(0.55,1.3,0.55),darkStone); chim.position.set(w*0.25,h+1.0,0); chim.castShadow=true; g.add(chim);
+      return g;
+    }
+    const buildings=[
+      [-25,-5,12,10,18,.10],[-31,13,11,12,22,.3],[-23,29,13,10,16,-.2],[-9,34,11,11,20,.12],
+      [9,36,12,10,16,-.12],[26,29,13,11,20,.25],[33,11,11,10,18,-.15],[30,-12,13,11,23,.12],
+      [21,-29,12,10,17,.18],[3,-34,14,11,21,-.12],[-16,-31,12,11,18,.2],[-30,-22,11,10,20,-.18]
+    ];
+    buildings.forEach((b,i)=>makeBuilding(...b,i));
+
+    // Distant, softened Istanbul roofline to fill the horizon without competing with the tower.
+    for(let i=0;i<64;i++) {
+      const a=(i/64)*Math.PI*2;
+      const r=92+(i%5)*3.5;
+      const w=5+(i%4)*2, d=5+(i%3)*2, h=9+(i*7%13);
+      const x=Math.sin(a)*r, z=Math.cos(a)*r;
+      const block=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),facadeMats[i%facadeMats.length]);
+      block.position.set(x,h/2-0.3,z); block.rotation.y=a*0.4; block.castShadow=true; scene.add(block);
+      const cap=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.7,2.1,4),roofMats[i%3]);
+      cap.position.set(x,h+0.45,z); cap.rotation.y=Math.PI/4; scene.add(cap);
+    }
+
+    // THE BOSPHORUS — a broad, gently animated ribbon of dark water behind the Galata skyline.
+    const waterGeo=new THREE.PlaneGeometry(430,190,180,72);
+    waterGeo.rotateX(-Math.PI/2);
+    const waterMat=new THREE.ShaderMaterial({
+      uniforms:{uTime:{value:0}},
+      vertexShader:`uniform float uTime; varying vec3 vWorld; varying float vWave; void main(){ vec3 p=position; float w=sin(p.x*0.075+uTime*0.55)*0.11+cos(p.z*0.12-uTime*0.38)*0.07+sin((p.x+p.z)*0.035+uTime*0.25)*0.05; p.y+=w; vWave=w; vec4 wp=modelMatrix*vec4(p,1.0); vWorld=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+      fragmentShader:`uniform float uTime; varying vec3 vWorld; varying float vWave; void main(){ float rip=sin(vWorld.x*0.38+uTime*1.7)*cos(vWorld.z*0.29-uTime*1.2); float glint=smoothstep(0.72,0.98,rip+vWave*1.6); vec3 deep=vec3(0.012,0.055,0.105); vec3 blue=vec3(0.025,0.12,0.19); vec3 col=mix(deep,blue,0.25+0.13*rip); col+=vec3(0.15,0.20,0.25)*glint*0.42; gl_FragColor=vec4(col,1.0); }`,
+      side:THREE.DoubleSide
+    });
+    const bosphorus=new THREE.Mesh(waterGeo,waterMat); bosphorus.position.set(0,-0.12,-156); scene.add(bosphorus);
+
+    // Far shore lights and a restrained Istanbul skyline across the water.
+    const farFacade=mat(0x202b40,0.96), farRoof=mat(0x151e30,0.95);
+    for(let i=0;i<78;i++){
+      const x=-190+i*4.9, h=8+(i*17%21), w=3.2+(i%4)*0.8;
+      const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,7),farFacade); b.position.set(x,h/2-0.1,-251+(i%3)*2.2); b.castShadow=true; scene.add(b);
+      const r=new THREE.Mesh(new THREE.ConeGeometry(w*0.74,1.5,4),farRoof); r.position.set(x,h+0.65,-251+(i%3)*2.2); r.rotation.y=Math.PI/4; scene.add(r);
+    }
+    const farWindowMat=new THREE.MeshBasicMaterial({color:0xffc477});
+    for(let i=0;i<115;i++){
+      const x=-185+((i*37)%370), y=3+(i*13%22), z=-246+(i%3)*2.1;
+      const dot=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.55,0.06),farWindowMat); dot.position.set(x,y,z); scene.add(dot);
+    }
+
+    // A distant suspension bridge silhouette gives the waterway its Bosphorus scale.
+    const bridgeDeck=new THREE.Mesh(new THREE.BoxGeometry(320,0.85,1.5),mat(0x30394a,0.6,0.45));
+    bridgeDeck.position.set(0,14,-216); scene.add(bridgeDeck);
+    const bridgePylons=[];
+    for(const x of [-76,76]){
+      const pylon=new THREE.Group(); pylon.position.set(x,0,-216); scene.add(pylon); bridgePylons.push(pylon);
+      for(const dx of [-1.9,1.9]){ const leg=new THREE.Mesh(new THREE.BoxGeometry(1.05,34,1.2),mat(0x455064,0.55,0.4)); leg.position.set(dx,31,0); pylon.add(leg); }
+      const cross=new THREE.Mesh(new THREE.BoxGeometry(5.2,1.1,1.35),mat(0x596276,0.55,0.4)); cross.position.y=27; pylon.add(cross);
+    }
+    const cableMat=new THREE.LineBasicMaterial({color:0x65748a,transparent:true,opacity:0.72});
+    for(const side of [-1,1]){
+      const pts=[]; for(let i=0;i<=40;i++){ const x=-160+i*8; const y=15+24*Math.exp(-Math.pow((x-side*76)/46,2)); pts.push(new THREE.Vector3(x,y,-216)); }
+      const curve=new THREE.CatmullRomCurve3(pts); scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve,100,0.11,5,false),mat(0x48576c,0.55,0.45)));
+    }
+
+    // Small ferries and boats drift slowly across the dark water, their navigation lights reflected below.
+    const boats=[];
+    function makeFerry(x,z,scale=1,speed=1){
+      const g=new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(scale); scene.add(g);
+      const hull=new THREE.Mesh(new THREE.BoxGeometry(8,1.05,2.25),mat(0x172232,0.55,0.4)); hull.position.y=0.55; g.add(hull);
+      const bow=new THREE.Mesh(new THREE.ConeGeometry(1.15,2.4,4),mat(0x202b3a,0.5,0.3)); bow.rotation.z=Math.PI/2; bow.position.set(4.5,0.48,0); g.add(bow);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.45,1.75),mat(0x8993a0,0.62,0.18)); cabin.position.set(-0.5,1.72,0); g.add(cabin);
+      const windows=new THREE.Mesh(new THREE.BoxGeometry(2.7,0.48,1.82),new THREE.MeshBasicMaterial({color:0xffbd70})); windows.position.set(-0.5,1.9,0); g.add(windows);
+      const red=new THREE.PointLight(0xff3c32,1.1,8); red.position.set(-3.5,1.8,0); g.add(red);
+      const white=new THREE.PointLight(0xffedca,1.3,10); white.position.set(4.3,1.8,0); g.add(white);
+      boats.push({group:g,speed,zBase:z,xBase:x,phase:x*0.03});
+    }
+    makeFerry(-63,-138,1.25,1); makeFerry(55,-184,0.82,-1); makeFerry(112,-118,0.62,1);
+
+    // A few cypress trees at the edges of the square.
+    const trunkMat=mat(0x292630), leafMat=mat(0x172a2b,0.98);
+    for(let i=0;i<10;i++) {
+      const a=i*Math.PI*2/10+0.17, r=29+(i%2)*2;
+      const x=Math.cos(a)*r,z=Math.sin(a)*r;
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.32,3.0,8),trunkMat); trunk.position.set(x,1.5,z); trunk.castShadow=true; scene.add(trunk);
+      const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,7.5,9),leafMat); crown.position.set(x,6.2,z); crown.castShadow=true; scene.add(crown);
+      const crown2=new THREE.Mesh(new THREE.ConeGeometry(1.05,5.3,9),leafMat); crown2.position.set(x,8.4,z); crown2.castShadow=true; scene.add(crown2);
+    }
+
+    // Architectural night lighting: warm uplights wash the stone shaft and the arcade glows.
+    const towerGlowLights=[];
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4, x=Math.sin(a)*13.5, z=Math.cos(a)*13.5;
+      const spot=new THREE.SpotLight(0xffc078,265,78,Math.PI/5.2,0.72,1.45);
+      spot.position.set(x,3.6,z); spot.target.position.set(0,30,0);
+      spot.castShadow=false; scene.add(spot); scene.add(spot.target); towerGlowLights.push(spot);
+      const pool=new THREE.PointLight(0xffa950,4.8,25,2); pool.position.set(x,3.0,z); scene.add(pool);
+    }
+    // Interior glow at the 14-arched upper gallery and selected upper windows.
+    for(let i=0;i<14;i++){
+      const a=i*Math.PI*2/14, glow=new THREE.PointLight(0xffa94f,2.5,13,2);
+      glow.position.set(Math.sin(a)*5.8,48.1,Math.cos(a)*5.8); tower.add(glow);
+    }
+    // Gentle amber wash on the roof and the terrace edge.
+    const crownLight=new THREE.PointLight(0xffc17d,18,30,2); crownLight.position.set(0,57,0); tower.add(crownLight);
+
+    // FLYING GULLS — articulated wings flap while each bird circles at a different height.
+    const gulls=[];
+    const featherMat=new THREE.MeshStandardMaterial({color:0xe6e9ed,roughness:0.78,side:THREE.DoubleSide});
+    const gullShadowMat=new THREE.MeshStandardMaterial({color:0x596a82,roughness:0.9,side:THREE.DoubleSide});
+    function makeGull(scale,phase,radius,height,speed){
+      const g=new THREE.Group(); scene.add(g); g.scale.setScalar(scale);
+      const body=new THREE.Mesh(new THREE.SphereGeometry(0.28,12,8),featherMat); body.scale.set(0.62,0.55,1.55); body.position.y=0.02; g.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,8),featherMat); head.position.z=0.38; head.position.y=0.08; g.add(head);
+      const tail=new THREE.Mesh(new THREE.ConeGeometry(0.18,0.62,4),featherMat); tail.rotation.x=-Math.PI/2; tail.position.z=-0.48; tail.scale.set(1,0.6,1); g.add(tail);
+      const wings=[];
+      for(const side of [-1,1]){
+        const pivot=new THREE.Group(); pivot.position.set(side*0.12,0.04,0); g.add(pivot);
+        const shape=new THREE.Shape(); shape.moveTo(0,0); shape.quadraticCurveTo(side*0.72,0.54,side*2.05,0.28); shape.quadraticCurveTo(side*1.35,-0.02,side*0.55,-0.18); shape.lineTo(0,0);
+        const wing=new THREE.Mesh(new THREE.ShapeGeometry(shape,8),featherMat); wing.position.z=-0.02; pivot.add(wing);
+        const feather=new THREE.Mesh(new THREE.ShapeGeometry(shape,8),gullShadowMat); feather.scale.set(0.94,0.92,1); feather.position.z=-0.035; feather.position.y=-0.025; feather.material.transparent=true; feather.material.opacity=0.16; pivot.add(feather);
+        wings.push({pivot,side});
+      }
+      gulls.push({group:g,wings,phase,radius,height,speed});
+    }
+    makeGull(1.15,0.2,24,53,0.18); makeGull(0.82,2.1,32,67,-0.13); makeGull(0.68,4.2,19,43,0.22); makeGull(0.92,5.4,39,58,0.11); makeGull(0.55,1.0,47,75,-0.09);
+
+    // Camera orbit: slow continuous movement, with drag and wheel override.
+    let azimuth=0.78, elevation=0.20, distance=112;
+    let dragging=false, lastX=0, lastY=0, lastInteraction=0;
+    const target=new THREE.Vector3(0,29.0,0);
+    const canvas=renderer.domElement;
+    canvas.style.touchAction='none';
+    canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;lastInteraction=performance.now();canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener('pointermove',e=>{
+      if(!dragging)return;
+      const dx=e.clientX-lastX,dy=e.clientY-lastY; lastX=e.clientX;lastY=e.clientY;
+      azimuth-=dx*0.005; elevation=Math.max(-0.02,Math.min(0.78,elevation+dy*0.003)); lastInteraction=performance.now();
+    });
+    const stopDrag=()=>{dragging=false;};
+    canvas.addEventListener('pointerup',stopDrag); canvas.addEventListener('pointercancel',stopDrag);
+    canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(58,Math.min(145,distance+e.deltaY*0.055));lastInteraction=performance.now();},{passive:false});
+
+    const clock=new THREE.Clock();
+    function animate(){
+      requestAnimationFrame(animate);
+      const dt=Math.min(clock.getDelta(),0.05);
+      const elapsed=clock.elapsedTime;
+      waterMat.uniforms.uTime.value=elapsed;
+      boats.forEach((b,i)=>{ b.group.position.x=b.xBase+Math.sin(elapsed*0.12*b.speed+b.phase)*7; b.group.position.z=b.zBase+Math.cos(elapsed*0.08*b.speed+b.phase)*2.2; b.group.rotation.y=b.speed>0?Math.PI/2:-Math.PI/2; });
+      gulls.forEach((bird,i)=>{
+        const a=elapsed*bird.speed+bird.phase;
+        bird.group.position.set(Math.cos(a)*bird.radius, bird.height+Math.sin(elapsed*1.8+bird.phase)*1.4, Math.sin(a)*bird.radius-5);
+        bird.group.rotation.y=-a+Math.PI/2;
+        const flap=Math.sin(elapsed*7.2+bird.phase)*0.48;
+        bird.wings.forEach(w=>{ w.pivot.rotation.z=w.side*flap; });
+      });
+      if(!dragging && performance.now()-lastInteraction>1600) azimuth+=dt*0.045;
+      const horizontal=Math.cos(elevation)*distance;
+      camera.position.set(target.x+Math.sin(azimuth)*horizontal,target.y+Math.sin(elevation)*distance,target.z+Math.cos(azimuth)*horizontal);
+      camera.lookAt(target);
+      renderer.render(scene,camera);
+    }
+    animate();
+
+    addEventListener('resize',()=>{
+      camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    });
+    // Remove the loading veil once the first frame has had a chance to render.
+    setTimeout(()=>document.getElementById('loading').classList.add('done'),650);
+  </script>
+</body>
+</html>
