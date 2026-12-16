@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demli · yapay zekâ, iyice demlenmiş</title>
-<meta name="description" content="Türkçe yapay zekâ kanalı. Yeni modelleri aynı görevlerle deniyorum, sonucu sakin sakin anlatıyorum.">
-<meta name="theme-color" content="#efe5d0">
+<meta name="description" content="Türkçe yapay zekâ kanalı Demli: son video, Demli Testi, Galata sahneleri, Simit Seferi ve bütün hesaplar tek sayfada.">
+<meta name="theme-color" content="#EFEBE1">
 <link rel="canonical" href="https://demliai.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Demli">
 <meta property="og:title" content="Demli · yapay zekâ, iyice demlenmiş">
-<meta property="og:description" content="Türkçe yapay zekâ kanalı. Yeni modelleri aynı görevlerle deniyorum, sonucu sakin sakin anlatıyorum.">
+<meta property="og:description" content="Türkçe yapay zekâ kanalı. Son video, testler, oyun ve bütün hesaplar tek sayfada.">
 <meta property="og:url" content="https://demliai.github.io/">
 <meta property="og:image" content="https://demliai.github.io/assets/img/og.jpg">
 <meta property="og:locale" content="tr_TR">
@@ -20,63 +20,73 @@
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fontlar/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/dem.css">
-<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__demli)document.documentElement.classList.remove('js')},2500)</script>
-<script type="module" src="assets/js/site.js"></script>
+<link rel="stylesheet" href="assets/css/demli.css">
+<style>
+  /* Arka plan: banner (masaüstü) bulanık ve kenarlara doğru açılıyor; telefonda düz krem */
+  .arka{position:fixed;inset:0;z-index:-1;background:var(--zemin)}
+  @media (min-width:761px){
+    .arka{background:url(assets/img/banner-arka-1920.webp) center/cover no-repeat,var(--zemin)}
+    @media (max-width:1300px){.arka{background-image:url(assets/img/banner-arka-1280.webp)}}
+    .arka::after{content:"";position:absolute;inset:0;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+      background:linear-gradient(90deg,rgba(239,235,225,.3) 0,rgba(239,235,225,.97) 33%,rgba(239,235,225,.97) 67%,rgba(239,235,225,.3) 100%)}
+  }
+  main{max-width:520px;margin:0 auto;padding:36px 18px 28px}
+  .avatar{display:block;width:96px;height:96px;margin:0 auto;border-radius:50%;border:4px solid #FBF8F2;
+    box-shadow:0 6px 0 #DCCFB9,0 18px 30px rgba(21,18,15,.15)}
+  h1{margin:18px 0 6px;text-align:center;font-size:56px}
+  .slogan{margin:0 0 22px;text-align:center;font:500 15px/1.5 Mono;color:var(--gri)}
+  .liste{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+  .kunye{text-align:center;margin:26px 0 0;font:700 24px El;color:var(--tugla)}
+  .kunye span{display:block;margin-top:4px;font:500 12px Mono;color:var(--gri)}
+  /* Giriş: satırlar sırayla yükselir */
+  @keyframes gel{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .avatar,h1,.slogan,.liste li{animation:gel .5s cubic-bezier(.2,.8,.2,1) both}
+  h1{animation-delay:.06s}.slogan{animation-delay:.12s}
+  .liste li:nth-child(1){animation-delay:.18s}.liste li:nth-child(2){animation-delay:.22s}.liste li:nth-child(3){animation-delay:.26s}
+  .liste li:nth-child(4){animation-delay:.30s}.liste li:nth-child(5){animation-delay:.34s}.liste li:nth-child(6){animation-delay:.38s}
+  .liste li:nth-child(7){animation-delay:.42s}.liste li:nth-child(8){animation-delay:.46s}.liste li:nth-child(9){animation-delay:.50s}
+  @media (max-width:380px){h1{font-size:48px}.metin b{font-size:17px}}
+</style>
 </head>
 <body>
 <a class="atla" href="#baglantilar">Bağlantılara geç</a>
-<svg class="boya-tanim" aria-hidden="true" focusable="false">
-  <filter id="boya" x="-5%" y="-10%" width="110%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="9" result="g"/>
-    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.45 1.16" result="ga"/>
-    <feComposite in="d" in2="ga" operator="in"/>
-  </filter>
-</svg>
-<canvas id="kagit" aria-hidden="true"></canvas>
+<div class="arka" aria-hidden="true"></div>
+<main>
+  <img class="avatar" src="assets/img/demli/profil-192.webp" srcset="assets/img/demli/profil-192.webp 1x, assets/img/demli/profil-384.webp 2x" width="96" height="96" alt="Demli: somurtkan, çayla dolu ince belli bir çay bardağı; arkasında bir terminal penceresi.">
+  <h1 class="isaret">Demli<span class="n" aria-hidden="true"></span></h1>
+  <p class="slogan">yapay zekâ, iyice demlenmiş</p>
 
-<header class="ust">
-  <a class="imza" href="./" aria-label="Demli, ana sayfa">demli</a>
-  <a class="ust-dugme" href="https://www.youtube.com/@demliai" rel="noopener" data-baglanti="youtube">YouTube’da izle</a>
-</header>
+  <ul class="liste" id="baglantilar" aria-label="Bağlantılar">
+    <li><a class="satir vurgu" href="https://youtu.be/HBvLchCISsA" rel="noopener">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></span>
+      <span class="metin"><b>Son video</b><small>Galata Kulesi · 3 yapay zekâ</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="galata/">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l4.5 6h-9z"/><rect x="8.5" y="8.5" width="7" height="13" rx="1.2"/></svg></span>
+      <span class="metin"><b>Galata</b><small>9 sahne · tarayıcıda döndür</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="demli-testi/">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></svg></span>
+      <span class="metin"><b>Demli Testi</b><small>aynı görev, tek atış</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="simit-seferi/">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="4"/></svg></span>
+      <span class="metin"><b>Simit Seferi</b><small>Opus’un oyunu · skor tablosu</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="https://www.youtube.com/@demliai" rel="noopener">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="5"/><path d="M10 9l5 3-5 3z" fill="#F1EADD"/></svg></span>
+      <span class="metin"><b>YouTube</b><small>@demliai · uzun videolar ve Shorts</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="https://www.instagram.com/demliai/" rel="noopener">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="17.3" cy="6.7" r="1.4"/></svg></span>
+      <span class="metin"><b>Instagram</b><small>@demliai</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="https://www.tiktok.com/@demliai" rel="noopener">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h3a4 4 0 004 4v3a7 7 0 01-4-1.3V15a6 6 0 11-6-6v3.2A2.8 2.8 0 1014 15z"/></svg></span>
+      <span class="metin"><b>TikTok</b><small>@demliai</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><a class="satir" href="https://github.com/demliai" rel="noopener">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="metin"><b>GitHub</b><small>defter, ajan ekibi, gündem, arena</small></span><span class="ok" aria-hidden="true">→</span></a></li>
+    <li><span class="satir yakinda" aria-disabled="true">
+      <span class="rozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H9l-5 4z"/></svg></span>
+      <span class="metin"><b>Forum</b><small>meraklılar için, hazırlanıyor</small></span><span class="ok">yakında</span></span></li>
+  </ul>
 
-<main id="icerik">
-  <section id="bas" aria-labelledby="h-bas">
-    <i class="iz" data-tur="halka" data-r="96" style="right:7%;top:34%"></i>
-    <i class="iz" data-tur="damla" data-r="9" style="right:16%;top:62%"></i>
-    <div class="hero">
-      <div class="demli-kutu">
-        <i class="iz" data-tur="golcuk" data-r="170"></i>
-        <div class="demli" data-demli data-hal="sikilmis" data-kol="point-down" data-cay=".86" data-ilk-cay=".15" data-takip>
-          <picture><source type="image/avif" srcset="assets/img/demli/demli-isaret-420.avif 420w, assets/img/demli/demli-isaret-840.avif 840w" sizes="22vw"><img src="assets/img/demli/demli-isaret-420.webp" srcset="assets/img/demli/demli-isaret-420.webp 420w, assets/img/demli/demli-isaret-840.webp 840w" sizes="22vw" width="840" height="1001" alt="Demli: ince belli, çayla dolu bir çay bardağı. Somurtkan duruyor ve eliyle yana, bağlantılara doğru işaret ediyor."></picture>
-        </div>
-      </div>
-      <div>
-        <p class="giris rv">Türkçe yapay zekâ kanalı</p>
-        <h1 id="h-bas" class="rv g1">yapay zekâ, iyice demlenmiş</h1>
-        <p class="slogan rv g2">Yeni modelleri aynı görevlerle deniyorum, sonucu sakin sakin anlatıyorum.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="baglantilar" aria-labelledby="h-baglanti">
-    <i class="iz" data-tur="halka" data-r="74" style="right:7%;top:4%"></i>
-    <h2 id="h-baglanti" class="etiket rv">buradan devam</h2>
-    <ul class="satirlar rv g1" id="satirlar"><!--satirlar--><li><a class="satir vurgu" href="https://youtu.be/mhWhvGvE8w0" rel="noopener"><span class="ad">Son video</span><span class="not">Kontrolcü ajan &#39;GEÇTİ&#39; dedi. Ekran bomboştu.</span></a></li><li><a class="satir" href="demli-testi/"><span class="ad">Demli Testi</span><span class="not">aynı görev, tek atış</span></a></li><li><a class="satir" href="simit-seferi/"><span class="ad">Oyna: Simit Seferi</span><span class="not">Opus&#39;un oyunu · skor tablosu</span></a></li><li><a class="satir" href="https://www.youtube.com/@demliai/shorts" rel="noopener"><span class="ad">Kısa videolar</span><span class="not">Shorts</span></a></li><li><a class="satir" href="https://github.com/demliai/defter" rel="noopener"><span class="ad">Defter</span><span class="not">Claude Code için Türkçe ikinci beyin</span></a></li><li><a class="satir" href="https://github.com/demliai/ajan-ekibi" rel="noopener"><span class="ad">Ajan ekibi</span><span class="not">brif kalıbı ve teslim formu</span></a></li><li><a class="satir" href="https://github.com/demliai/yapay-zeka-gundemi" rel="noopener"><span class="ad">Yapay zekâ gündemi</span><span class="not">kendiliğinden güncellenen haber sitesi şablonu</span></a></li><li><a class="satir" href="https://github.com/demliai/demli-arena" rel="noopener"><span class="ad">Demli Arena</span><span class="not">Demli Testi arşivi</span></a></li><!--/satirlar--></ul>
-  </section>
-
-  <section id="topluluk" aria-labelledby="h-topluluk">
-    <h2 id="h-topluluk" class="etiket rv">topluluk</h2>
-    <p class="topluluk-metin rv g1">Yapay zekâ meraklıları için bir forum açmayı düşünüyorum. Hazır olunca buraya bağlanır. O zamana kadar yorumlar videoların altında, gerisi sosyal hesaplarda.</p>
-    <div class="rv g2" id="topluluk-ic"><!--topluluk--><p class="forum"><span class="ad">Forum</span><span class="not">yakında</span></p><ul class="sosyal"><li><a href="https://www.youtube.com/@demliai" rel="noopener">YouTube<span class="etiket-kucuk">@demliai</span></a></li><li><a href="https://www.instagram.com/demliai/" rel="noopener">Instagram<span class="etiket-kucuk">@demliai</span></a></li><li><a href="https://www.tiktok.com/@demliai" rel="noopener">TikTok<span class="etiket-kucuk">@demliai</span></a></li><li><a href="https://github.com/demliai" rel="noopener">GitHub<span class="etiket-kucuk">demliai</span></a></li></ul><!--/topluluk--></div>
-  </section>
+  <p class="kunye">Demlenmek zaman alır. Bekleriz.<span>demliai.github.io · 2026</span></p>
 </main>
-
-<footer class="kunye">
-  <span class="el">Demlenmek zaman alır. Bekleriz.</span>
-  demliai.github.io
-</footer>
 </body>
 </html>

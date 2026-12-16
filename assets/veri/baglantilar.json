@@ -36,10 +36,17 @@
     {
       "id": "son-video",
       "ad": "Son video",
-      "aciklama": "Kontrolcü ajan 'GEÇTİ' dedi. Ekran bomboştu.",
-      "adres": "https://youtu.be/mhWhvGvE8w0",
+      "aciklama": "3 yapay zekâ, 1 Galata Kulesi",
+      "adres": "https://youtu.be/HBvLchCISsA",
       "dis": true,
       "vurgu": true
+    },
+    {
+      "id": "galata",
+      "ad": "Galata",
+      "aciklama": "9 sahne · tarayıcıda döndür",
+      "adres": "galata/",
+      "dis": false
     },
     {
       "id": "demli-testi",
